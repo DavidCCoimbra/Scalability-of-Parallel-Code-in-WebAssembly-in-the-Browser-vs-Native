@@ -1,25 +1,25 @@
 \begin{abstract}
-We measure whether the same parallel Rust/Rayon code scales the same way
-natively and as WebAssembly (WASM) with threads in Chrome and Firefox. On an
-i9-14900KF with 8 dedicated P-cores we ran 5310 independent runs of an image
-filter (no synchronization) and of an image histogram with shared atomic or
-per-task local counters, under four contention levels, and 21\,840 more runs
-in nineteen exploratory campaigns on the same build. With enough work per
-parallel region, WASM threads scale like native code: on the filter, Chrome's
-speedup is 0.996 times native's (99.5\% CI [0.987, 1.004]) and Firefox's
-1.055 times [1.034, 1.072], at 1.17 to 1.36 times the native time, a factor
-that does not grow with the threads. Hardware counters and SIMD variants
-indicate that the filter is bound by memory at eight threads, so Firefox's slower loop scales better; it
-does not run threads better. Synchronization depends on the engine: relative
-to the lock-free control, shared atomics cost Chrome 1.4 to 2.3 times what
-they cost natively under concentrated contention, and 0.42 times when
-contention is spread over 256 counters; in Firefox they never cost more.
-The penalty follows one instruction sequence: for an atomic add, V8's
-optimizing compiler emits a compare-and-swap loop where LLVM and
-SpiderMonkey emit one locked add. With V8's baseline compiler the penalty
-disappears, and a native program with that loop gives Chrome's one-thread
-times within 3\% and both directions of the effect; why the loop wins under
-spread contention is not shown. This report is the
+Does the same parallel Rust/Rayon code scale the same way natively and as
+WebAssembly (WASM) with threads in Chrome and Firefox, and how much does
+synchronization between threads change the answer? On 8 dedicated cores of
+an i9-14900KF we ran 5310 independent runs of an image filter, which needs
+no synchronization, and of an image histogram whose counters are either
+shared atomics or private to each task, under four contention levels, and
+21\,840 more runs in nineteen exploratory campaigns on the same build. With
+tens of milliseconds of work per parallel loop, WASM threads scale like
+native code: at 8 threads Chrome's filter speedup is 0.996 times native's
+(99.5\% CI [0.987, 1.004]) and Firefox's 1.055 times [1.034, 1.072], while
+WASM takes 1.17 to 1.36 times the native time at any thread count; the
+engines run a third more instructions per pixel and differ in how fast they
+run them. With much less work per loop the browsers scale worse, because
+entering a parallel loop costs them more. Sharing counters costs Chrome up
+to 2.26 times as much as natively, mostly because V8's optimizing compiler
+turns an atomic add into a compare-and-swap loop: the cost is there with a
+single thread, mostly disappears with V8's other compiler, and a native
+program with the same loop reproduces it; eight threads multiply it by 1.2
+to 1.4 on 16 counters or fewer and reverse it on 256, for a reason not
+established. In Firefox the contrast is below 1, but it comes from a slower
+control: the time that sharing adds is the native one. This report is the
 long version of the paper: it gives every campaign, probe and pilot of the
 study, each decision with the number behind it, every result with its
 uncertainty, the problems of browser benchmarking that we met, and what

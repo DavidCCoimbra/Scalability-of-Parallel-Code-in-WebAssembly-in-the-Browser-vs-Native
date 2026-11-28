@@ -62,6 +62,12 @@ the other, so the pass count is confounded with the block.
 \subsection{Construct validity}
 
 \begin{itemize}[leftmargin=1.5em]
+\item \emph{Synchronization is one kind.} It is an atomic add on padded
+counters. Mutexes and wait/notify, where browsers differ most from an
+operating system, were not measured.
+\item \emph{The primary RQ2 contrasts are levels at $N=8$}; the split into
+the one-thread effect and what eight threads add is exploratory, and the
+effect is not monotone in $N$ (Section~\ref{sec:rq2-parts}).
 \item \emph{RQ2 is a ratio of ratios.} Measured: the environment gap of the
 local control moves it as much as the atomics do
 (Section~\ref{sec:decomposition}); it is reported with both factors and
@@ -86,6 +92,8 @@ counters as each compiler emits them'', not one instruction in three places.
 \subsection{Statistical conclusion validity}
 
 \begin{itemize}[leftmargin=1.5em]
+\item \emph{The intervals cover variation between runs} of one build in
+one session, not between builds or reboots.
 \item \emph{Precision.} With 30 runs the primary 99.5\% intervals are
 within $\pm$2\% for RQ1 and $\pm$7\% for RQ2 (the widest, Chrome at $k=1$).
 The two non-rejections are bounded by their intervals, about 1\% and 6\%,

@@ -21,14 +21,14 @@ prediction. \emph{Open}: not explained.}
 \toprule
 \# & What is seen & Hypothesis & Tested by & Outcome \\
 \midrule
-1 & The filter's efficiency is 0.87 at $N=8$ natively and in Chrome & At eight threads the filter is bound by memory, not by the cores & Counters of the loop, SIMD builds, image sizes & Supported, for about half of the loss natively \\
+1 & The filter's efficiency is 0.87 at $N=8$ natively and in Chrome & At eight threads the filter is bound by memory, not by the cores & Counters of the loop, SIMD builds, image sizes & Consistent, for about half of the loss natively; the cold wake is the other half \\
 2 & Firefox's filter scales better (0.917) with a slower thread & Slower code per thread asks less of the shared memory & The same three, and the engine arms & Supported \\
 3 & At $N=1$ the filter takes 1.36 times the native time in Firefox, 1.17 in Chrome & The engines' code for the same WASM is longer or slower & Counters of the loop, the machine code & Answered as far as counters go: a third more instructions \\
 4 & The local histogram's efficiency dips at $N=6$ and 7 & Rayon splits in powers of two, which loads six or seven threads unevenly & Fixed grains at $N=6$, 7, 8 & Not supported; open \\
 5 & The local histogram's speedup passes 8 in Firefox & One thread pays for cache misses that eight do not & Counters of the loop & Supported \\
 6 & With one thread, Chrome's atomic time depends on $k$; native and Firefox do not & V8's optimizing compiler emits a load and a compare-and-swap, a chain through memory & Engine arms, machine code, native probe & Answered \\
-7 & At $k=256$, $N=8$ Chrome's atomic histogram is twice as fast as native & The same sequence changes how eight cores contend for 256 lines & Engine arms, native probe & Answered for the sequence; the mechanism is open \\
-8 & Firefox's RQ2 ratio is under 1 at $k=16$ and 256 & It comes from the denominator: its local histogram scales more & The two factors of the ratio & Shown by the times; its cause is question 5 \\
+7 & At $k=256$, $N=8$ Chrome's atomic histogram is twice as fast as native & The same sequence changes how eight cores contend for 256 lines & Engine arms, native probe & Direction reproduced by the probe; not established, two candidate explanations \\
+8 & Firefox's RQ2 ratio is under 1 at $k=16$ and 256 & It comes from the denominator: its local histogram is slower & The two factors of the ratio, the effect with one thread & Shown: the control is 1.27 times slower with one thread, where the effect is already 0.79 \\
 9 & The atomic cells at $k=1$ fall on several time levels & The levels are states of contention that differ from run to run & Counters per run & Supported \\
 \bottomrule
 \end{tabular}
@@ -172,9 +172,11 @@ compiler}. The baseline-only arm
 differs everywhere. With one thread, Chrome's atomic time is 698~ms at
 $k=1$ and 412~ms at $k=256$ with the optimizing compiler, and 419 and
 403~ms with the baseline one: the dependence on $k$ follows the optimizing
-compiler, as predicted. The RQ2 effect at $k=1$ follows: 2.17 with the
-optimizing compiler, 1.04 with the baseline one. With its baseline compiler
-Chrome pays for the shared counter at $k=1$ what native code pays.
+compiler, as predicted. The RQ2 effect at $k=1$ follows. With one thread
+it falls from 1.89 with the optimizing compiler to 1.11 with the baseline
+one; with eight threads, from 2.17 to 1.04. With its baseline compiler
+Chrome pays for the shared counter at $k=1$ about what native code pays:
+the penalty mostly disappears.
 
 \input{tables/tier}
 
@@ -193,7 +195,13 @@ locked increment at $k=1$ with one thread and 2.18 times with eight, and
 \item \emph{It gives Chrome's times.} Chrome's atomic histogram takes 698,
 488 and 412~ms with one thread at $k=1$, 16 and 256; the compare-and-swap
 gives 677, 485 and 408~ms, within 3\%. At $k=256$ with eight threads Chrome
-takes 210~ms and the probe 240~ms, 14\% more.
+takes 210~ms and the probe 240~ms, 14\% more: the direction of Chrome's
+advantage, not its level.
+\item \emph{It does not give the level at $k=1$ with eight threads.} There
+both of its sequences are 14 to 17\% slower than the campaign's: the locked
+increment 976 against native's 857~ms, the compare-and-swap 2132 against
+Chrome's 1823. Its threads are pinned and get one slice each, where the
+benchmark leaves placement to the kernel (see the limits below).
 \item \emph{The locked increment gives the native times}: 380~ms with one
 thread at every $k$, 415~ms at $k=256$ with eight.
 \end{itemize}
@@ -221,21 +229,31 @@ takes 86 cycles per add against 158 and 164.
 \input{tables/counters-atomic}
 \input{tables/retries}
 
-\paragraph{The advantage at $k=256$: the sequence is enough, the mechanism
-is open.} The probe's prediction held (240~ms against 415). The tier
-campaign's held only in part: the baseline arm was expected to lose the
-advantage over native and keeps most of it (270~ms), and Firefox's baseline
-compiler gains one that its optimizing compiler does not have (327 against
-393~ms). The probe shows the same for the baseline sequence: the
-exchange-and-add behind an alignment and a bounds check takes 349~ms, while
-the checks alone (402~ms) and the exchange-and-add alone (437~ms) do not
-gain. So at $k=256$ with eight threads the time is not ordered by how fast
-one increment is: the sequences that do more around the locked write finish
-sooner. The explanation offered, and not tested, is that eight cores
-hitting 256 lines at random spend their time moving lines between caches,
-and a sequence that reads the line first, or does other work between two
-locked writes, asks for exclusive ownership less often. The prediction that
-failed in part is kept as such (question 7).
+\paragraph{The advantage at $k=256$: not established.} At $k=256$ the
+native atomic histogram does not speed up at all (380~ms with one thread,
+415 with eight), while Chrome's takes 210. The probe's prediction held (240
+against 415~ms with the compare-and-swap); the tier campaign's held only in
+part. Two explanations fit the data, and nothing here chooses between them.
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{A plain load first.} V8's loop reads the counter's line with an
+ordinary load before its \code{lock cmpxchg}. A plain load can be issued
+early and overlap with other increments in flight, while a locked add
+takes its line one transfer at a time. The counters agree with this:
+Chrome reads the contended line from another core before writing it (0.71
+read HITMs per add at $k=256$, under 0.01 natively and in Firefox), needs
+it for writing half as often as native code (0.52 against 1.04 RFO HITMs
+per add) and takes 86 cycles per add against 158.
+\item \emph{A lower rate of requests.} V8's baseline compiler emits a
+single \code{lock xadd}, with no plain load, and also beats native there
+(270 against 414~ms); so does Firefox's baseline compiler (327 against
+393~ms with its optimizing one). In the probe the exchange-and-add behind
+an alignment and a bounds check takes 349~ms, while the checks alone
+(402~ms) and the exchange-and-add alone (437~ms) do not gain. A slower loop
+that simply asks for lines less often, as in RQ1, explains these as well.
+\end{itemize}
+So at $k=256$ with eight threads the time is not ordered by how fast one
+increment is. The prediction for the baseline arm, that it would lose the
+advantage, failed in part and is kept as such (question 7).
 
 \paragraph{Limits of the probe.} Each thread has a fixed slice and a fixed
 core, where the bench splits the image into Rayon tasks and leaves
@@ -285,11 +303,13 @@ and misses could.
 \paragraph{Question 3: a third more instructions.} With one thread the
 filter runs 4.10 instructions per pixel natively, 5.52 in Chrome and 5.41
 in Firefox: both engines run about a third more instructions than native
-code (1.34 and 1.32 times), and the listings give the same counts. Chrome
-runs them at a higher rate (4.44 instructions per cycle against 3.84) and
-ends at 1.17 times the native cycles; Firefox runs them at the native rate
-or below (3.73) and ends at 1.36 times. Those two ratios are the time
-ratios of the main campaign. Firefox's loop is as long as Chrome's and runs
+code (1.34 and 1.32 times), and the listings give the same counts. The
+count is the same in both engines; the difference between them is the
+rate. Chrome runs its instructions faster (4.44 per cycle against 3.84
+natively), 1.24 cycles per pixel against 1.07, so 1.16 times the native
+cycles; Firefox runs them more slowly (3.73 per cycle), 1.45 cycles per
+pixel, 1.36 times. Those ratios are the time ratios of the main campaign
+(1.17 and 1.36). Firefox's loop is as long as Chrome's and runs
 slower; it mixes two encodings of vector instructions, and whether that is
 why was not tested. The local histogram is the same in larger: 2.77
 instructions per pixel natively against 7.0 in Chrome and 6.8 in Firefox,
@@ -297,8 +317,8 @@ for 1.23 and 1.31 times the cycles at $k=256$.
 
 \subsection{RQ1: why the filter does not reach 8, and why Firefox comes closer}
 
-\paragraph{Question 1: bound by memory.} The prediction for a loop bound by
-memory at eight threads was: the same instructions per pixel as with one
+\paragraph{Question 1: consistent with cores competing for memory.} The
+prediction for a loop bound by memory at eight threads was: the same instructions per pixel as with one
 thread, more cache misses, and about 1.15 times the cycles (the inverse of
 the efficiency). The first two hold (Table~\ref{tab:counters-loop-rises}): from
 one to eight threads the instructions per pixel change by under 1\% in the
@@ -306,8 +326,11 @@ three environments and the last-level misses rise by 1.43, 1.47 and 1.25
 times. The cycles rise by 8.5\% natively [7.6, 9.3], not 15\%: the cores'
 own work per pixel explains about half of the lost efficiency. The rest is
 time in which a core is not running the loop at all, which a counter of
-cycles does not see; it fits the cost of handing out and collecting the
-tasks and was not measured.
+cycles does not see; the cold wake of each iteration (195~\textmu s
+natively) is of that size, and with it the two parts roughly account for
+the loss (Section~\ref{sec:forkjoin}). Each pass reads 64~MB and writes
+64~MB, so the rise is consistent with cores competing for memory; no
+experiment here intervenes on the memory itself.
 
 \paragraph{Question 2: a slower loop asks less.} The rise of the cycles
 from one to eight threads is smaller in Firefox than natively, 1.032
@@ -349,13 +372,12 @@ the filter scales slightly better in both browsers (speedup at eight
 threads: Chrome 7.09 against 6.83 with the optimizing compiler, Firefox
 7.51 against 7.44, Table~\ref{tab:tier}).
 
-So Firefox does not scale better because of how it runs threads. Its filter
-does more work between two accesses to memory, and eight such threads ask
-less of the memory. In time Firefox stays the slowest at every thread
-count. Chrome is the case this does not close: its cycles rise less than
-the native ones (1.049) and its efficiency is the native one, so by the
-same accounting Chrome loses more outside the loop, which fits the larger
-cost of its parallel region and was not measured.
+So Firefox does not scale better because of how it runs threads: its
+cycles rise least, consistent with a slower loop asking less of the
+memory. In time Firefox stays the slowest at every thread count. Chrome
+matches native because its loop's cycles rise less (1.049) while its cold
+wake costs about twice native's (405 against 195~\textmu s), the budget of
+Section~\ref{sec:forkjoin}.
 
 \subsection{The speedup above 8 in Firefox}
 \label{sec:why-superlinear}
@@ -369,8 +391,10 @@ native code and Chrome by about a twentieth (0.93 to 0.96). The prediction
 held: the one-thread run pays for cache misses that the eight-thread run
 does not (question 5, supported). The speedup above 8 is also there against
 the sequential reference, so it is not a slow pool. What SpiderMonkey's
-one-thread loop does to miss more is not known. This is also what puts
-Firefox's RQ2 ratio under 1 at $k=16$ and 256 (question 8).
+one-thread loop does to miss more is not known. Firefox's RQ2 ratio is
+already under 1 at $k=16$ and 256 with one thread (0.79), where its local
+histogram is 1.27 times slower than native's; the superlinear scaling only
+moves it slightly by $N=8$ (0.83 and 0.80; question 8).
 
 \subsection{The dip at six and seven threads}
 \label{sec:dip}

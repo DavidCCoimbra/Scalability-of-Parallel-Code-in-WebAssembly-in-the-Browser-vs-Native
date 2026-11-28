@@ -6,56 +6,64 @@
 \emph{How do relative speedup and efficiency of the same parallel code
 evolve with the number of threads, natively and in WASM in the browser?}
 
-With enough work per parallel region, the same way. On a loop with no
-synchronization the efficiency falls slowly with $N$, to 0.87 at eight
-threads natively and in Chrome and 0.92 in Firefox; Chrome's speedup is
-within about 1\% of native's, and the browser over native time ratio does
-not grow with $N$, in strong and in weak scaling. A loop that does not
-touch shared memory scales almost ideally in the three environments (the
-local histogram, 0.98 to 1.06).
+With tens of milliseconds of work per parallel region, the same way. On a
+loop with no synchronization the efficiency falls slowly and alike with
+$N$, to 0.87 at eight threads natively and in Chrome and 0.92 in Firefox;
+Chrome's speedup is within about 1\% of native's, and the browser over
+native time ratio does not grow with $N$, in strong and in weak scaling. A
+loop that does not touch shared memory scales almost ideally in the three
+environments (the local histogram, efficiency 0.94 to 1.06). With less than
+about a millisecond of work per region the browsers scale worse, because
+entering a region costs them several times more: a warm entry of 25 and
+20~\textmu s against 5.4 natively, and a cold wake per iteration of 405 and
+220 against 195.
 
-WASM costs a factor per thread, 1.17 in Chrome and 1.36 in Firefox
-on the filter, measured here as a third more instructions per pixel run at
-different rates. That factor divides with the work. What does not divide is
-the fixed cost of a parallel region, six to ten times larger in the
-browsers: negligible for regions of milliseconds, half of the time for
-regions of about 0.4~ms at eight threads.
+WASM costs a factor in time, 1.17 in Chrome and 1.36 in Firefox on the
+filter, that does not grow with the threads. Both engines run about a third
+more instructions per pixel; the difference between them is the rate at
+which they run them, not the count. That factor divides with the work.
 
 The one significant RQ1 difference, Firefox's higher speedup, is not
-evidence that a browser runs threads better. The sub-linear speedup of the
-filter is not a serial fraction (the timed region has none) but a cost of
-eight threads sharing memory, and a slower loop asks less of the memory:
-across three builds and three environments, the faster one thread reads
-memory the less eight threads gain. Firefox is the slowest environment at
-every thread count. This explanation is supported by counters, by the SIMD
-builds, natively by the image size, and by one intervention inside each
-engine; none of them intervenes on the memory itself, and about half of the
-native loss is time outside the loop that was not measured.
+evidence that a browser runs threads better. By three measures it is 1.055,
+1.04 and 1.037. Amdahl's law would read the sub-linear speedup as a serial
+part, but the timed region has none, and the Karp-Flatt fraction rises
+natively from 0.018 at $N=2$ to 0.021 at $N=8$: an overhead that grows with
+the threads. Here that overhead is the cold wake of each iteration and the
+cores competing for memory; together they roughly account for the loss at
+eight threads. Firefox's cycles rise least, consistent with a slower loop
+asking less of the memory, and relative speedup rewards slower code on a
+loop limited by memory. This reading rests on counters, the SIMD builds,
+natively the image size, and one intervention inside each engine; none of
+them intervenes on the memory itself.
 
 \subsection{RQ2}
 
 \emph{To what extent does synchronization between threads affect the
 scalability gap between WASM and native?}
 
-It depends on the engine, and on how the contention is spread. In Chrome,
-relative to the lock-free control, shared atomic counters cost 1.4 to 2.3
-times what they cost natively when contention is concentrated, and 0.42
-times when it is spread over 256 counters. In Firefox they cost what they
-cost natively in absolute time; its ratios below 1 come from a slower
-control, not from cheaper synchronization.
+For Firefox, not at all. By the plan's measure sharing costs Firefox
+slightly less than native (0.97, 0.83 and 0.80 at $k=4$, 16 and 256), but
+only because its control is slower; the time sharing adds is within 5.5\%
+of the native one at every $k$.
 
-The difference is a compiler's choice, not a property of WASM threads.
-Memory ordering is not the reason: WASM atomics are sequentially
-consistent~\cite{watt2019}, but on x86 an atomic add costs the same
-whatever ordering is asked~\cite{schweizer2015}. V8's optimizing compiler
-turns an atomic add into a compare-and-swap loop.
-That sequence is slower uncontended, is retried once in four adds under
-concentrated contention, and is faster, for a reason not shown, when eight
-cores spread over 256 lines. A native program with the same sequence gives
-Chrome's one-thread times within 3\% and both directions of the effect
-(14 to 17\% from Chrome with eight threads), which shows the sequence is
-enough on this CPU, not that nothing else contributes; the same engine with its baseline compiler, and the other
-engine, show no penalty at $k=1$. One source and one set of flags do not
+In Chrome the effect has two parts. One has no threads in it, and on few
+counters it is the larger: with one thread sharing already costs 1.89 times
+as much as natively at $k=1$ and 1.45 at $k=4$, because of the instruction
+sequence V8's optimizing compiler chooses for an atomic add, a
+compare-and-swap loop where LLVM and SpiderMonkey emit one locked add.
+Memory order is not the reason: WASM atomics are sequentially
+consistent~\cite{watt2019}, but on x86 a locked add is the same instruction
+for any order~\cite{schweizer2015}. With V8's baseline compiler the
+one-thread effect at $k=1$ falls to 1.11, and a native program with the
+same loop gives Chrome's one-thread times within 3\%. The part due to
+threads, what RQ2 asks about, multiplies the effect by 1.2 to 1.4 on 16
+counters or fewer, with about one extra attempt per four adds at $k=1$, and
+by 0.47 on 256, where Chrome ends faster than native. That reversal is
+reproduced in direction by the native program but not established: a plain
+load that overlaps with other increments and a loop that simply asks for
+lines less often both fit, and V8's baseline \code{lock xadd} also beats
+native there. The effect is not monotone in $N$ either.
+One source and one set of flags do not
 give one instruction stream, so a statement about ``WASM atomics'' is a
 statement about an engine version.
 
@@ -98,9 +106,11 @@ and it is the most informative line of Section~\ref{sec:why-rq2}.
 The mechanism that makes a compare-and-swap loop faster than a locked add
 when eight cores spread over 256 padded counters. Why SpiderMonkey's filter
 loop, as long as V8's, runs fewer instructions per cycle, and why its local
-histogram misses more caches with one thread. What Chrome loses outside the
-loop at eight threads, and whether the idle and wake path of the WASM
-thread pool is what makes the browsers' fork-join slower. The efficiency
+histogram misses more caches with one thread. Whether the idle and wake path of the WASM
+thread pool is what makes the browsers' cold wake slower. Why the native
+atomic histogram at $k=256$ peaks at four threads (640~ms), which makes
+both browsers' effect dip there. Why Firefox's last measured filter
+iteration is often slow. The efficiency
 dip at six and seven threads. What sets the state of contention of a run
 at $k=1$. The slow early iterations of one Firefox cell. And everything
 outside this design: other machines, turbo, other engine versions, locks
@@ -108,14 +118,14 @@ and irregular parallelism.
 
 \subsection{Conclusion}
 
-The same Rust/Rayon code scales in the browser as natively when each
-parallel region has enough work: WASM threads cost a factor that does not
-grow with the threads and a slower fork-join, and where a browser scales better it is
-because its code is slower on a memory-bound loop. Shared atomics widen the
-gap in Chrome under concentrated contention and narrow it under spread
-contention; in Firefox they never cost more. The penalty follows V8's
-compare-and-swap loop for an atomic add, absent from V8's other compiler
-and reproduced natively; its advantage under spread contention is
-reproduced but not explained. The reported build replicates the one before
+On these two kernels the same Rust/Rayon code scales in the browser as
+natively when a parallel region has tens of milliseconds of work: WASM
+costs a factor in time that does not grow with the threads. With much less
+work the browsers scale worse, because entering a region costs them more.
+Sharing counters costs Chrome up to 2.26 times as much as natively; on few
+counters this is mostly the code V8 emits for an atomic add, a cost present
+with one thread. Contention adds 1.2 to 1.4 times, and over many counters
+it even favours Chrome, for a reason we did not establish. In Firefox the
+time sharing adds is the native one. The reported build replicates the one before
 it, with corrections and a rule for adopting it fixed in advance, and gives
 the same ten decisions.

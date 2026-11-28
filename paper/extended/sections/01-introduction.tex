@@ -37,10 +37,14 @@ holds. We ask:
 \paragraph{The answers in one paragraph.} RQ1: with enough work per parallel
 region, WASM threads scale like native code and cost a factor in time that does
 not grow with the threads; the browsers' fork-join is several times slower, which matters only
-for small regions. RQ2: the effect of synchronization is a property of the
-engine's compiler, not of WASM threads. Chrome pays more than native under
-concentrated contention and less under spread contention, because of one
-instruction sequence; Firefox pays what native code pays.
+for small regions. With much less work the browsers scale worse, because
+entering a region costs them more. RQ2: for Firefox, no: the time sharing
+adds is the native one, and its contrasts below 1 come from a slower
+control. In Chrome sharing costs up to 2.26 times as much as natively,
+mostly because of the instruction sequence V8's optimizing compiler emits
+for an atomic add, a cost present with one thread; eight threads add 1.2 to
+1.4 times on few counters and reverse the effect on many, for a reason not
+established.
 
 \paragraph{How to read this report.} It is self-contained: no claim needs the
 repository to be understood. Sections~\ref{sec:background}

@@ -226,6 +226,15 @@ would need images of about 10\,000$^2$ and 14\,500$^2$, larger than this
 study measured.
 \end{itemize}
 
+\paragraph{What these thresholds measure.} Each timed sample repeats the
+region back to back, so the workers are awake between passes: the
+thresholds include the warm cost of entering a region, not the cold wake
+that each iteration of the main campaign pays (Section~\ref{sec:forkjoin}).
+And the smaller images fit in the cache (input and output are 0.5~MB at
+512$^2$ and 32~MB at 4096$^2$, against a 36~MB last-level cache), which
+changes the work itself. The thresholds therefore mix the cost of entering
+a region with cache residency.
+
 \paragraph{The sizes are lower bounds for a single call.} With repeated
 passes the workers are still awake between passes, which a single call does
 not enjoy. Two native control campaigns ran one pass per sample: at 512$^2$
