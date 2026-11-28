@@ -21,6 +21,7 @@ commands through `uv run --no-project --with matplotlib`, see `Makefile`).
 | `results` | The plan's RQ1, RQ2 and absolute contrasts, `<campaign>-contrasts.csv`, and the shape table |
 | `sensitivity` | The plan's sensitivity checks side by side on the 10 primary contrasts (per-run mean, median centre, no foreign-CPU exclusion) and whether each decision is robust, `<campaign>-sensitivity.csv` |
 | `rq2_decomposition` | Post hoc: the two factors of each primary RQ2 ratio (atomic and local time, browser over native) and the ratio of the excesses (atomic - local), `<campaign>-rq2-decomposition.csv` |
+| `rq2_threads` | Post hoc: per browser and k, the RQ2 effect with one thread, the effect at N threads and their quotient (what the threads add) with its interval, `<campaign>-rq2-threads.csv` |
 | `calibration` | Fork-join cost per environment, N, probe and phase from the calibration samples, over all runs and per workload, `<campaign>-fork-join.csv` |
 | `robustness` | Mann-Whitney U and Cliff's delta on the 10 primary contrasts, Holm-adjusted, against the bootstrap decisions, `<campaign>-robustness.csv` |
 | `throughput` | Post hoc: nanoseconds per pixel, megapixels per second and the absolute speedup T(native, 1) / T(environment, N) per configuration, `<campaign>-throughput.csv` (ADR 0082) |
