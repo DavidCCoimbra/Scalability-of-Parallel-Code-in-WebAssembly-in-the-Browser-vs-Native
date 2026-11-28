@@ -387,7 +387,7 @@ several times more. WASM costs about a third more instructions per pixel,
 which divides with the work. Amdahl's law~\cite{amdahl1967} would read the
 sub-linear speedup as a serial part. The Karp-Flatt
 fraction~\cite{karp1990} $e = (1/S - 1/N)/(1 - 1/N)$ rises natively from
-0.018 at $N=2$ to 0.022 at $N=8$; a growing $e$ means an overhead that
+0.018 at $N=2$ to 0.021 at $N=8$; a growing $e$ means an overhead that
 grows with the threads, not a serial part: here, the wake and the cores
 competing for memory. Firefox's higher speedup does not mean it runs
 threads better: relative speedup rewards slower code on a loop limited by
