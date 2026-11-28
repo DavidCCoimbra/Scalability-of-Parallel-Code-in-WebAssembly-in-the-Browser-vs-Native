@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\caption{The RQ2 effect in two parts (post hoc). With one thread nothing contends, so the effect there is what the code of each environment costs, shown with its 95\,\% interval; the effect at $N=8$ is that times what the eight threads add. $N=8$: the primary contrast with its Bonferroni 99.5\,\% interval. What the threads add: the quotient $N=8$ over $N=1$, with an uncorrected 95\,\% bootstrap interval.}\label{tab:rq2-threads}
+\centering\small
+\begin{tabular}{llccc}
+\toprule
+Browser & $k$ & $N=1$ [95\,\%] & $N=8$ [99.5\,\%] & 8 over 1 [95\,\%] \\
+\midrule
+Chrome & 1 & 1.89 [1.889, 1.891] & 2.259 [2.11, 2.406] & 1.196 [1.141, 1.25] \\
+ & 4 & 1.45 [1.447, 1.454] & 1.771 [1.746, 1.793] & 1.221 [1.21, 1.233] \\
+ & 16 & 1.034 [1.031, 1.038] & 1.425 [1.399, 1.451] & 1.377 [1.36, 1.395] \\
+ & 256 & 0.881 [0.8732, 0.8857] & 0.4159 [0.4072, 0.4251] & 0.472 [0.4642, 0.4803] \\
+\midrule
+Firefox & 1 & 0.9957 [0.9956, 0.9959] & 1.01 [0.9573, 1.067] & 1.015 [0.9772, 1.054] \\
+ & 4 & 0.977 [0.9763, 0.9777] & 0.9691 [0.9555, 0.9827] & 0.9919 [0.9825, 1.002] \\
+ & 16 & 0.786 [0.7839, 0.7881] & 0.8311 [0.8208, 0.8417] & 1.057 [1.048, 1.067] \\
+ & 256 & 0.786 [0.771, 0.7966] & 0.7965 [0.782, 0.8089] & 1.013 [0.9938, 1.036] \\
+\bottomrule
+\end{tabular}
+\end{table}

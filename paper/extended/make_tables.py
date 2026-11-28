@@ -321,6 +321,40 @@ def decomposition_table() -> None:
     )
 
 
+def rq2_threads_table() -> None:
+    rows = read("campaign-v3/campaign-v3-rq2-threads.csv")
+    contrasts = [row for row in read("campaign-v3/campaign-v3-contrasts.csv") if row["question"] == "RQ2"]
+    primary = [row for row in contrasts if row["primary"] == "yes"]
+    body: list[Cells] = []
+    for env in BROWSERS:
+        if body:
+            body.append(())
+        for k in CONTENTION:
+            row = pick(rows, environment=env, k=k)
+            level = pick(primary, environment=env, k=k)
+            alone = pick(contrasts, environment=env, k=k, threads="1")
+            body.append(
+                (
+                    ENVIRONMENT_LABEL[env] if k == CONTENTION[0] else "",
+                    k,
+                    interval(alone, "effect", "low", "high"),
+                    f"{level['effect']} [{level['primary_low']}, {level['primary_high']}]",
+                    interval(row, "added_by_threads", "low", "high"),
+                )
+            )
+    render(
+        "rq2-threads",
+        "The RQ2 effect in two parts (post hoc). With one thread nothing contends, so the effect "
+        "there is what the code of each environment costs, shown with its 95\\,\\% interval; the "
+        "effect at $N=8$ is that times what the eight threads add. $N=8$: the primary contrast with its Bonferroni 99.5\\,\\% "
+        "interval. What the threads add: the quotient $N=8$ over $N=1$, with an uncorrected "
+        "95\\,\\% bootstrap interval.",
+        "llccc",
+        [("Browser", "$k$", "$N=1$ [95\\,\\%]", "$N=8$ [99.5\\,\\%]", "8 over 1 [95\\,\\%]")],
+        body,
+    )
+
+
 def robustness_tables() -> None:
     rows = read("campaign-v3/campaign-v3-robustness.csv")
     render(
@@ -1043,6 +1077,7 @@ def main() -> None:
     scaling_tables()
     contrast_tables()
     decomposition_table()
+    rq2_threads_table()
     robustness_tables()
     sequential_table()
     throughput_table()
