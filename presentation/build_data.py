@@ -79,7 +79,6 @@ def scaling() -> dict[str, dict[str, list[dict[str, float]]]]:
 
 def cutoff() -> dict[str, object]:
     table = rows(TABLES / "cutoff-v3" / "cutoff-table.csv")
-    model = rows(TABLES / "cutoff-v3" / "cutoff-model.csv")
     sides = sorted({int(row["side"]) for row in table})
     cells: dict[str, dict[str, list[dict[str, float]]]] = {}
     for name, (workload, k) in CUTOFF_WORKLOADS.items():
@@ -101,10 +100,57 @@ def cutoff() -> dict[str, object]:
                 }
                 for side in sides
             ]
-    fork_join = {
-        row["environment"]: float(row["fork_join_us"]) for row in model if row["workload"] == "filter"
+    return {"sides": sides, "cells": cells, "entryUs": entry_costs()}
+
+
+def fork_join(workload: str, phase: str) -> dict[str, float]:
+    """The median, over runs, of an empty par_iter region at N = 8 (the run's own calibration)."""
+    table = rows(TABLES / "campaign-v3" / "campaign-v3-fork-join.csv")
+    return {
+        row["environment"]: float(row["median_of_run_medians_us"])
+        for row in table
+        if row["workload"] == workload
+        and row["threads"] == MAX_THREADS
+        and row["probe"] == "par-iter"
+        and row["phase"] == phase
     }
-    return {"sides": sides, "cells": cells, "forkJoinUs": fork_join}
+
+
+def entry_costs() -> dict[str, float]:
+    """Entering an empty region whose workers are still awake, as regions back to back do."""
+    return fork_join("all", "warm")
+
+
+def ideal_loss() -> dict[str, dict[str, float]]:
+    """Where the filter's time to the ideal goes at N = 8, per iteration, in microseconds.
+
+    The time lost is T8 - T1/8. The rise in cycles per pixel of the loop alone, applied to T1/8,
+    and the wake of the 8 sleeping workers at the start of each iteration roughly add up to it.
+    """
+    rises = {
+        row["environment"]: float(row["over_one_thread"])
+        for row in rows(TABLES / "perf-loop-v3" / "perf-loop-v3-rises.csv")
+        if row["workload"] == "filter" and row["threads"] == MAX_THREADS and row["counter"] == "cycles"
+    }
+    one_thread = {
+        row["environment"]: float(row["center_ns"]) / 1000
+        for row in rows(TABLES / "campaign-v3" / "campaign-v3-scaling.csv")
+        if row["workload"] == "filter" and row["threads"] == "1"
+    }
+    lost = {
+        row["environment"]: float(row["excess_ns"]) / 1000
+        for row in rows(TABLES / "simd-v3" / "simd-v3-variants.csv")
+        if row["build"] == "baseline" and row["threads"] == MAX_THREADS
+    }
+    wake = fork_join("filter", "cold")
+    return {
+        environment: {
+            "cyclesUs": round((rises[environment] - 1) * one_thread[environment] / int(MAX_THREADS)),
+            "wakeUs": round(wake[environment]),
+            "lostUs": round(lost[environment]),
+        }
+        for environment in ENVIRONMENTS
+    }
 
 
 def probe_times() -> dict[str, dict[str, dict[str, float]]]:
@@ -253,6 +299,7 @@ def main() -> None:
     data = {
         "scaling": scaling(),
         "cutoff": cutoff(),
+        "loss": ideal_loss(),
         "atomic": atomic(),
         "campaign": execution_order(),
         "run": timeline_run(),
