@@ -395,7 +395,7 @@ body.static .arena8 .chip, body.static .fjrow .track i, body.static .runline .ph
     </div>
   </div>
   <p data-step="3" class="key f" style="margin-top:16px">Firefox scales better because its cycles rise least, consistent with a slower loop asking less of the memory. Chrome matches native: its loop scales better, its wake costs twice as much.</p>
-  <aside class="notes">Why, from exploratory evidence. One thread: counting the loop alone, both engines execute about a third more instructions per pixel than native code. Chrome executes them faster and Firefox slower, so instructions alone do not explain the two time ratios. [next] Eight threads: the instructions stay the same while the cycles per pixel rise, 8.5 percent natively, 4.9 in Chrome, 3.2 in Firefox, with more cache misses: consistent with cores competing for memory. That rise plus the wake of the sleeping workers roughly accounts for the time lost to the ideal: 240 plus 195 microseconds against 424 natively. So the Karp-Flatt fraction, which rises from 0.018 to 0.021, is an overhead that grows with the threads, not a serial part. [next] Small regions, back to back: entering an empty region costs 5 microseconds natively, 25 in Chrome, up to 20 in Firefox, and the efficiency falls. These images also fit in the cache, so this mixes entering a region with cache effects. [next] So relative speedup rewards slower code here; Firefox does not run threads better. Keys: up and down change the image side.</aside>
+  <aside class="notes">Why, from exploratory evidence. One thread: both engines execute about a third more instructions per pixel than native code; Chrome executes them faster and Firefox slower, so instructions alone do not explain the two ratios. [next] Eight threads: the instructions stay the same while the cycles per pixel rise, 8.5 percent natively, 3.2 in Firefox, with more cache misses: consistent with cores competing for memory. That rise plus waking the sleeping workers roughly accounts for the time lost to the ideal. So the Karp-Flatt fraction, rising from 0.018 to 0.021, is an overhead that grows with the threads, not a serial part. [next] Small regions back to back: entering an empty one costs 5 microseconds natively, 25 in Chrome, and the efficiency falls; small images also fit in the cache, so this mixes both. [next] Relative speedup rewards slower code here. Keys: up and down change the image side.</aside>
 </section>
 
 <!-- 7 -->
@@ -425,7 +425,7 @@ body.static .arena8 .chip, body.static .fjrow .track i, body.static .runline .ph
       </div>
     </div>
   </div>
-  <aside class="notes">RQ2. The effect is how many times as much sharing costs in the browser as natively, with the input divided out by the control. Sharing is expensive everywhere: at k equal to 1 with eight threads the native atomic histogram takes 44 times the control's time, and at 256 it does not speed up at all, because every update moves a line between cores. [next] Firefox first: three of its four tests are significant, all below 1, 0.97, 0.83 and 0.80. But that comes from the control: Firefox's local histogram is 1.27 times slower than native's, while its atomic times are the native ones. In time added by sharing it is within 5.5 percent of native. For Firefox the answer to RQ2 is no. [next] Chrome: 2.26, 1.77 and 1.42 times as much at k 1, 4 and 16, and 0.42 at 256. That is the effect with one thread, where nothing contends, times what eight threads add. With one thread it is already 1.89 and 1.45: most of the penalty is the code. Threads multiply it by 1.2 to 1.4, and by 0.47 at 256. Backup 7 shows the effect at every N: it is not monotone.</aside>
+  <aside class="notes">RQ2. The effect is how many times as much sharing costs in the browser as natively, with the input divided out by the control. Sharing is expensive everywhere: at k 1 the native atomic histogram takes 44 times the control's time, and at 256 it does not speed up at all. [next] Firefox first: three of four tests are significant, all below 1. But that comes from the control: Firefox's local histogram is 1.27 times slower, while its atomic times are native. The time sharing adds is within 5.5 percent of native: for Firefox the answer is no. [next] Chrome: 2.26, 1.77 and 1.42 times as much at k 1, 4 and 16, and 0.42 at 256. That is the effect with one thread, where nothing contends, times what eight threads add. With one thread it is already 1.89 and 1.45: mostly the code. Threads multiply it by 1.2 to 1.4, and by 0.47 at 256.</aside>
 </section>
 
 <!-- 8 -->
@@ -458,7 +458,7 @@ body.static .arena8 .chip, body.static .fjrow .track i, body.static .runline .ph
     </div>
   </div>
   <p class="key c" data-step="3" style="margin-top:12px;font-size:27px">With V8's baseline compiler Chrome's one-thread effect at k = 1 falls from 1.89 to 1.11. A native program with <b>only</b> the increment changed gives Chrome's one-thread times within 3 % and its direction at k = 256. Why Chrome wins at k = 256 is not established.</p>
-  <aside class="notes">Why. I read the machine code each engine runs for the same WASM instruction, an atomic add. LLVM and SpiderMonkey emit one locked add. V8's optimizing compiler, the one the campaign measures, emits a compare-and-swap loop: load the counter, add one, write only if it did not change. Its baseline compiler emits a lock xadd. The picture is a model; the table is what was measured. Now: locked add, one counter. The line moves between the cores, no retries: 380 milliseconds with one thread, 857 with eight. [next] The compare-and-swap loop: a core reads, loses the line, finds its value stale and retries. With eight threads Chrome makes about one extra attempt per four adds, the size of the step from one thread to eight. With one thread Chrome takes 698 milliseconds; a native program with only the increment changed takes 677. [next] 256 counters: retries almost vanish and Chrome is faster than native, 210 against 414 milliseconds; the probe goes the same way, 240 against 415. Why is not established: the loop's plain load may overlap with other increments, but V8's baseline lock xadd, with no plain load, also beats native, 270 milliseconds, so a slower loop that asks for lines less often explains it as well. [next] So on few counters the penalty is mostly the code V8 emits: with its baseline compiler the one-thread effect at k 1 falls from 1.89 to 1.11. Keys: 1 to 3 choose the sequence, up and down change k, R restarts the model.</aside>
+  <aside class="notes">Why. The machine code for the same WASM atomic add: LLVM and SpiderMonkey emit one locked add; V8's optimizing compiler, the one measured, a compare-and-swap loop that writes only if the counter did not change; its baseline compiler a lock xadd. The picture is a model; the table is measured. Locked add, one counter: the line moves between cores, no retries; 380 milliseconds with one thread, 857 with eight. [next] Compare-and-swap: a core reads, loses the line, finds its value stale and retries. With eight threads Chrome makes about one extra attempt per four adds, the size of the step from one thread to eight. With one thread Chrome takes 698 milliseconds, the native probe 677. [next] 256 counters: Chrome beats native, 210 against 414; the probe goes the same way. Why is not established: V8's baseline lock xadd also beats native, so a slower loop explains it as well as the plain load. [next] With the baseline compiler Chrome's one-thread effect at k 1 falls from 1.89 to 1.11. Keys: 1 to 3 sequence, up and down k, R restarts.</aside>
 </section>
 
 <!-- 9 -->
@@ -535,7 +535,7 @@ body.static .arena8 .chip, body.static .fjrow .track i, body.static .runline .ph
       </div>
     </div>
   </div>
-  <aside class="notes">The answers. RQ1: with tens of milliseconds of work per parallel region, speedup and efficiency evolve in WASM as natively; WASM costs a factor in time that does not grow with the threads. With much less work the browsers scale worse, because entering a region costs them more. [next] RQ2: sharing counters costs Chrome up to 2.26 times as much as natively; on few counters that is mostly the code V8 emits for an atomic add, present with one thread, and contention adds 1.2 to 1.4 times. In Firefox the time sharing adds is the native one. [next] For developers: coarse regions, per-task state, measure in both engines. [next] For benchmarkers: verify confinement, version and quiet in every run.</aside>
+  <aside class="notes">RQ1: with tens of milliseconds of work per region, WASM scales as natively, at a factor in time that does not grow with the threads; with much less work the browsers scale worse, because entering a region costs them more. [next] RQ2: sharing costs Chrome up to 2.26 times as much, on few counters mostly the code V8 emits, there with one thread; contention adds 1.2 to 1.4 times. In Firefox the time sharing adds is the native one. [next] For developers: coarse regions, per-task state, measure in both engines. [next] For benchmarkers: verify every run.</aside>
 </section>
 
 <!-- 12 -->
@@ -690,7 +690,7 @@ body.static .arena8 .chip, body.static .fjrow .track i, body.static .runline .ph
 </section>
 
 <section class="slide backup" data-title="Backup: the RQ2 effect at every N" data-time="0">
-  <h2>Backup 7 - the RQ2 effect at every thread count (exploratory, 95 % intervals)</h2>
+  <h2>Backup 7 - the RQ2 effect at every thread count (exploratory)</h2>
   <table class="data">
     <tr><th>Effect</th><th>N = 1</th><th>N = 2</th><th>N = 4</th><th>N = 6</th><th>N = 7</th><th>N = 8</th></tr>
     <tr><td class="chrome"><b>Chrome, k = 1</b></td><td>1.89</td><td>2.31</td><td>2.32</td><td>2.27</td><td>2.18</td><td>2.26</td></tr>
@@ -724,8 +724,9 @@ const DATA = {
   ],
   rq2: {
     k: [1, 4, 16, 256],
-    // effect at N = 8, its 99.5 % interval, rejected, and the effect with one thread
-    chrome: [[2.259, 2.110, 2.406, true, 1.890], [1.771, 1.746, 1.793, true, 1.450], [1.425, 1.399, 1.451, true, 1.034], [0.4159, 0.4072, 0.4251, true, 0.881]],
+    // effect at N = 8, its 99.5 % interval, rejected, the effect with one thread, and the label when
+    // the paper rounds differently (1.425 is 1.42 there)
+    chrome: [[2.259, 2.110, 2.406, true, 1.890], [1.771, 1.746, 1.793, true, 1.450], [1.425, 1.399, 1.451, true, 1.034, "1.42"], [0.4159, 0.4072, 0.4251, true, 0.881]],
     firefox: [[1.010, 0.9573, 1.067, false, 0.9957], [0.9691, 0.9555, 0.9827, true, 0.977], [0.8311, 0.8208, 0.8417, true, 0.786], [0.7965, 0.7820, 0.8089, true, 0.786]],
   },
   instructionsPerPixel: { native: 4.10, chrome: 5.52, firefox: 5.41 },
@@ -903,8 +904,8 @@ function build() {
 
   const rq2Rows = [];
   ["chrome", "firefox"].forEach((env) => DATA.rq2.k.forEach((k, index) => {
-    const [effect, low, high, rejected, one] = DATA.rq2[env][index];
-    rq2Rows.push({ env, label: `${NAME[env]}, k = ${k}`, effect, low, high, rejected, one, text: effect.toFixed(2), gapBefore: env === "firefox" && index === 0 });
+    const [effect, low, high, rejected, one, shown] = DATA.rq2[env][index];
+    rq2Rows.push({ env, label: `${NAME[env]}, k = ${k}`, effect, low, high, rejected, one, text: shown || effect.toFixed(2), gapBefore: env === "firefox" && index === 0 });
   }));
   intervalChart(document.getElementById("ch-rq2"), rq2Rows, { width: 980, rowHeight: 62, min: 0.35, max: 2.8, log: true, ticks: [0.4, 0.5, 0.7, 1, 1.5, 2, 2.5], labelWidth: 270, axis: "effect, log scale: 1 = sharing costs as much as natively" });
 
