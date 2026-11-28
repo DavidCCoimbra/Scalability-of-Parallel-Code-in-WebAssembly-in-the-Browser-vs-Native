@@ -1,4 +1,5 @@
 from collections.abc import Callable, Mapping, Sequence
+from copy import copy
 from pathlib import Path
 from typing import Protocol, TypeVar
 
@@ -99,7 +100,8 @@ def plot_lines(
 
 # title: None for the paper's own figures, whose caption says it. shared_legend_columns: when set,
 # one legend above the panels with that many columns, for a figure whose panels have no free
-# corner; its line samples are those of the first panel.
+# corner; its line samples are those of the first panel, drawn in the reference colour because
+# they stand for every panel.
 def finish(
     figure: Figure,
     axes: list[Axes],
@@ -117,7 +119,10 @@ def finish(
         axes[0].legend(fontsize=legend_size)
         figure.tight_layout()
     else:
-        handles, labels = axes[0].get_legend_handles_labels()
+        drawn, labels = axes[0].get_legend_handles_labels()
+        handles = [copy(handle) for handle in drawn]
+        for handle in handles:
+            handle.set_color(REFERENCE_COLOR)
         figure.legend(
             handles,
             labels,

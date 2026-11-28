@@ -23,8 +23,8 @@ REFERENCE_WIDTH = 0.8
 # scaled down: one row across both columns, or one column of the ACM sigplan page.
 PAPER_FONT_SIZE = 8
 PAPER_LEGEND_SIZE = 7
-PAPER_ROW_SIZE = (7.0, 1.85)
-PAPER_COLUMN_SIZE = (3.35, 1.8)
+PAPER_ROW_SIZE = (7.0, 1.7)
+PAPER_COLUMN_SIZE = (3.35, 1.65)
 # One marker and one line style per k, since the lines of one browser share its colour.
 K_MARKERS: dict[int | None, str] = {1: "o", 4: "s", 16: "^", 256: "D"}
 K_LINES: dict[int | None, str] = {1: "-", 4: "--", 16: "-.", 256: ":"}

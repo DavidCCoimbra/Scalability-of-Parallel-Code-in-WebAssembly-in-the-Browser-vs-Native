@@ -30,6 +30,7 @@ PAPER_EFFICIENCY_PANELS: tuple[tuple[WorkloadKey, str], ...] = (
 )
 # Ticks of the log axis of the RQ2 effect, which runs from about 0.3 to 2.5.
 RQ2_EFFECT_TICKS = (0.4, 0.6, 1.0, 1.5, 2.0)
+RQ2_EFFECT_LABEL = "exp(Δr), log scale"
 
 
 def speedup_figure(curves: ScalingCurves, diagonal: str, path: Path) -> None:
@@ -129,4 +130,4 @@ def rq2_effect_figure(effects: Rq2EffectCurves, path: Path) -> None:
             axis.yaxis.set_major_formatter(ScalarFormatter())
             axis.yaxis.set_minor_formatter(NullFormatter())
             axis.set_title(browser.capitalize(), fontsize=PAPER_FONT_SIZE)
-        finish(figure, axes, None, "effect (log)", path, PAPER_LEGEND_SIZE, shared_legend_columns=len(K_LINES))
+        finish(figure, axes, None, RQ2_EFFECT_LABEL, path, PAPER_LEGEND_SIZE, shared_legend_columns=len(K_LINES))
