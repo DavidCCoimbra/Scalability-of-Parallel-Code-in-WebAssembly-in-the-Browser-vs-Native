@@ -50,13 +50,15 @@ flowchart LR
 | Mann-Whitney, Cliff's delta, re-pairings | `campaign-v3-robustness.csv` |
 | Spread of the runs | `campaign-v3-distributions.csv` |
 | Sequential references | `campaign-v3-sequential.csv` |
-| Fork-join calibration | `campaign-v3-fork-join.csv` |
+| Fork-join calibration: the cold empty parallel loop and the loss budget at N = 8 | `campaign-v3-fork-join.csv` (probe `par-iter`, phase `cold`), `campaign-v3-scaling.csv`, `perf-loop-v3-rises.csv` |
+| Line transfers per update at k = 256 (HITMs) | `data/tables/perf-v3/perf-v3-counters.csv` (`rfo_hitm`, `read_hitm`, `cycles`) |
+| Engine flags of the compiler campaign | `harness/campaigns/tier-v3.json` |
 | Karp-Flatt | `campaign-v3-karp-flatt.csv` |
 | Engine arms (Table 2, engine rows) | `data/tables/tier-v3/tier-v3-arms.csv`, ADR 0089 |
 | Native probe (Table 2, probe rows) | `data/probes/atomic-increment/README.md` |
 | Increment sequences, instructions per pixel of the listings | `data/probes/engine-code/README.md` |
 | Retries per add, time against line transfers | `data/tables/perf-v3/perf-v3-retries.csv`, ADR 0091 |
-| Counters of the loop alone (Table 3) | `data/tables/perf-loop-v3/`, ADR 0090, ADR 0091 |
+| Counters of the loop alone (in the text of 4.3) | `data/tables/perf-loop-v3/`, ADR 0090, ADR 0091 |
 | SIMD variants | `data/tables/simd-v3/simd-v3-variants.csv`, ADR 0091 |
 | Private and packed atomics | `data/tables/extras-v3/extras-v3-scaling.csv`, ADR 0093 |
 | Weak scaling | `data/tables/weak-v3/weak-v3-scaling.csv`, ADR 0092 |
