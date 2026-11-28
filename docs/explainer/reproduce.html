@@ -200,7 +200,7 @@ window.page = function (UI) {
       data: function () { return list(function (e) { return fj(e, "filter", "cold"); }, 0); } },
     { what: "Back-to-back entry: warm empty par_iter at N = 8, all runs (µs)", paper: "5 / 25 / 20", src: "campaign-v3-fork-join",
       data: function () { return list(function (e) { return fj(e, "all", "warm"); }, 1); } },
-    { what: "Native Karp-Flatt fraction of the filter, N = 2 to N = 8", paper: "0.018 to 0.022", src: "campaign-v3-karp-flatt",
+    { what: "Native Karp-Flatt fraction of the filter, N = 2 to N = 8", paper: "0.018 to 0.021", src: "campaign-v3-karp-flatt",
       data: function () { return fmt(scale("native", "filter", null, 2, "campaign-v3-karp-flatt").serial_fraction, 3) + " to " + fmt(scale("native", "filter", null, 8, "campaign-v3-karp-flatt").serial_fraction, 3); } },
     { what: "Weak scaling efficiency of the filter at N = 8", paper: "0.86 / 0.85 / 0.92", src: "weak-v3-scaling",
       data: function () { return list(function (e) { return scale(e, "filter", null, 8, "weak-v3-scaling").weak_efficiency; }, 2); } },
