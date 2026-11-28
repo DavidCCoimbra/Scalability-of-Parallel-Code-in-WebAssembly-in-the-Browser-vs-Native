@@ -14,6 +14,7 @@ results: ## Every table and figure of the main campaign (MEASURED=v3 by default)
 	$(MAKE) sensitivity
 	python3 -m analysis.robustness data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-robustness.csv
 	python3 -m analysis.rq2_decomposition data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-rq2-decomposition.csv
+	python3 -m analysis.rq2_threads data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-rq2-threads.csv
 	python3 -m analysis.calibration data/raw/campaign-$(MEASURED) --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-fork-join.csv
 	python3 -m analysis.throughput data/raw/campaign-$(MEASURED) --strict --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-throughput.csv
 	python3 -m analysis.karp_flatt data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-scaling.csv --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-karp-flatt.csv
