@@ -851,7 +851,7 @@ window.PPC = {
   "make/results.mk|results: ## Every table|11": {
    "file": "make/results.mk",
    "line": 8,
-   "text": "results: ## Every table and figure of the main campaign (MEASURED=v3 by default)\n\tmkdir -p paper/figures data/tables/campaign-$(MEASURED)\n\tpython3 -m analysis.datacheck data/raw/campaign-$(MEASURED) --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-quality.md\n\tpython3 -m harness.collect data/raw/campaign-$(MEASURED) --output data/campaign-$(MEASURED).csv\n\tpython3 -m analysis.v0 data/raw/campaign-$(MEASURED) --strict --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-scaling.csv\n\tpython3 -m analysis.results data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --contrasts data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-contrasts.csv --shape data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-shape.csv\n\t$(MAKE) sensitivity\n\tpython3 -m analysis.robustness data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-robustness.csv\n\tpython3 -m analysis.rq2_decomposition data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-rq2-decomposition.csv\n\tpython3 -m analysis.calibration data/raw/campaign-$(MEASURED) --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-fork-join.csv\n\tpython3 -m analysis.throughput data/raw/campaign-$(MEASURED) --strict --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-throughput.csv"
+   "text": "results: ## Every table and figure of the main campaign (MEASURED=v3 by default)\n\tmkdir -p paper/figures data/tables/campaign-$(MEASURED)\n\tpython3 -m analysis.datacheck data/raw/campaign-$(MEASURED) --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-quality.md\n\tpython3 -m harness.collect data/raw/campaign-$(MEASURED) --output data/campaign-$(MEASURED).csv\n\tpython3 -m analysis.v0 data/raw/campaign-$(MEASURED) --strict --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-scaling.csv\n\tpython3 -m analysis.results data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --contrasts data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-contrasts.csv --shape data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-shape.csv\n\t$(MAKE) sensitivity\n\tpython3 -m analysis.robustness data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-robustness.csv\n\tpython3 -m analysis.rq2_decomposition data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-rq2-decomposition.csv\n\tpython3 -m analysis.rq2_threads data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-rq2-threads.csv\n\tpython3 -m analysis.calibration data/raw/campaign-$(MEASURED) --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-fork-join.csv"
   },
   "scripts/explainer_data.py|def render|12": {
    "file": "scripts/explainer_data.py",
@@ -1497,6 +1497,7 @@ window.PPC = {
   "campaign-v3-karp-flatt": "data/tables/campaign-v3/campaign-v3-karp-flatt.csv",
   "campaign-v3-robustness": "data/tables/campaign-v3/campaign-v3-robustness.csv",
   "campaign-v3-rq2-decomposition": "data/tables/campaign-v3/campaign-v3-rq2-decomposition.csv",
+  "campaign-v3-rq2-threads": "data/tables/campaign-v3/campaign-v3-rq2-threads.csv",
   "campaign-v3-scaling": "data/tables/campaign-v3/campaign-v3-scaling.csv",
   "campaign-v3-sensitivity": "data/tables/campaign-v3/campaign-v3-sensitivity.csv",
   "campaign-v3-sequential": "data/tables/campaign-v3/campaign-v3-sequential.csv",
@@ -11810,6 +11811,88 @@ window.PPC = {
     "low": 0.9448,
     "quantity": "excess",
     "ratio": 0.9459,
+    "threads": 8
+   }
+  ],
+  "campaign-v3-rq2-threads": [
+   {
+    "added_by_threads": 1.196,
+    "effect": 2.259,
+    "effect_one_thread": 1.89,
+    "environment": "chrome",
+    "high": 1.25,
+    "k": 1,
+    "low": 1.141,
+    "threads": 8
+   },
+   {
+    "added_by_threads": 1.221,
+    "effect": 1.771,
+    "effect_one_thread": 1.45,
+    "environment": "chrome",
+    "high": 1.233,
+    "k": 4,
+    "low": 1.21,
+    "threads": 8
+   },
+   {
+    "added_by_threads": 1.377,
+    "effect": 1.425,
+    "effect_one_thread": 1.034,
+    "environment": "chrome",
+    "high": 1.395,
+    "k": 16,
+    "low": 1.36,
+    "threads": 8
+   },
+   {
+    "added_by_threads": 0.472,
+    "effect": 0.4159,
+    "effect_one_thread": 0.881,
+    "environment": "chrome",
+    "high": 0.4803,
+    "k": 256,
+    "low": 0.4642,
+    "threads": 8
+   },
+   {
+    "added_by_threads": 1.015,
+    "effect": 1.01,
+    "effect_one_thread": 0.9957,
+    "environment": "firefox",
+    "high": 1.054,
+    "k": 1,
+    "low": 0.9772,
+    "threads": 8
+   },
+   {
+    "added_by_threads": 0.9919,
+    "effect": 0.9691,
+    "effect_one_thread": 0.977,
+    "environment": "firefox",
+    "high": 1.002,
+    "k": 4,
+    "low": 0.9825,
+    "threads": 8
+   },
+   {
+    "added_by_threads": 1.057,
+    "effect": 0.8311,
+    "effect_one_thread": 0.786,
+    "environment": "firefox",
+    "high": 1.067,
+    "k": 16,
+    "low": 1.048,
+    "threads": 8
+   },
+   {
+    "added_by_threads": 1.013,
+    "effect": 0.7965,
+    "effect_one_thread": 0.786,
+    "environment": "firefox",
+    "high": 1.036,
+    "k": 256,
+    "low": 0.9938,
     "threads": 8
    }
   ],
