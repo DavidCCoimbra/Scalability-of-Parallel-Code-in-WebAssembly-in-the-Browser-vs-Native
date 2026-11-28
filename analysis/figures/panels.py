@@ -5,6 +5,7 @@ from typing import Protocol, TypeVar
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 
 from analysis.configuration import ENVIRONMENTS
 from analysis.figures.pyplot import plt
@@ -120,7 +121,7 @@ def finish(
         figure.tight_layout()
     else:
         drawn, labels = axes[0].get_legend_handles_labels()
-        handles = [copy(handle) for handle in drawn]
+        handles = [copy(handle) for handle in drawn if isinstance(handle, Line2D)]
         for handle in handles:
             handle.set_color(REFERENCE_COLOR)
         figure.legend(
