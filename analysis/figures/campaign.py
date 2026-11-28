@@ -29,7 +29,7 @@ PAPER_EFFICIENCY_PANELS: tuple[tuple[WorkloadKey, str], ...] = (
     ((Workload.HIST_LOCAL, 256), "Local histogram, k = 256"),
 )
 # Ticks of the log axis of the RQ2 effect, which runs from about 0.3 to 2.5.
-RQ2_EFFECT_TICKS = (0.5, 1.0, 2.0)
+RQ2_EFFECT_TICKS = (0.4, 0.6, 1.0, 1.5, 2.0)
 RQ2_EFFECT_LABEL = "exp(Δr), log scale"
 
 
