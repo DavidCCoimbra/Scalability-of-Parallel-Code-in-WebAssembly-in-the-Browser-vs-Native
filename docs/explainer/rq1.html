@@ -44,7 +44,7 @@
   <main id="main">
   <article class="page">
     <h1>RQ1: scaling</h1>
-    <p class="lead">RQ1 asks whether the same parallel code gains from threads in the browser as it does natively. The filter and the local histogram answer it: their threads never wait for each other. With enough work per parallel region they scale in the browsers as they do natively, and the browser is slower by a factor that does not grow with the thread count.</p>
+    <p class="lead">RQ1 asks whether the same parallel code gains from threads in the browser as it does natively. The filter and the local histogram answer it: their threads never wait for each other. With tens of milliseconds of work per parallel region they scale in the browsers as they do natively, and the browser is slower by a factor that does not grow with the thread count. With less than about a millisecond per region the browsers scale worse, because entering a region costs them several times more.</p>
     <p>This page uses the terms of <a href="ratios.html">Ratios, speedup and intervals</a>. Read that page first if they are new.</p>
 
     <h2 id="curves">Speedup curves</h2>
@@ -54,9 +54,9 @@
     <p class="src" data-src="campaign-v3-scaling"></p>
     <p>The three lines lie on top of each other. That is the result: adding threads helps the browser as much as it helps native code. Each dot is the geometric mean of 30 runs, and the shaded band is its interval (<a href="reading.html#sure">How sure: the interval</a>). The bands are narrow enough to be hard to see.</p>
     <aside class="callout why"><p class="callout-title">Why</p><p><b>What would it look like if WASM scaled worse?</b> The browser lines would start near the native one at N = 1 and bend below it as N grows: 8 threads giving 4, say, where native gives 7. The gap between browser and native would then be a cost of <i>parallelism</i> that grows with every thread. The lines do not bend, so it is not.</p></aside>
-    <p class="def"><b>A reference for efficiency.</b> <span data-term="efficiency">Efficiency</span> is the speedup divided by N: the share of each thread's time that became useful work. 1.0 is the ideal; above 0.8 counts as good for memory-bound code such as an image filter, because the 8 threads share one memory bus. The filter is in that range at N = 8: 0.87 natively, 0.87 in Chrome and 0.92 in Firefox.</p>
-    <details class="deeper"><summary>In depth: the superlinear Firefox value, and why the ratio must come with the speedup</summary>
-      <p>The filter reaches about 7 at N = 8 in every environment. The local histogram reaches 7.8 to 8.5. Firefox's value above 8 at k = 256 (8.48) starts from a slower T<sub>1</sub> (1.27 times native), not from faster threads: its one-thread run pays for cache misses that its eight-thread run does not (<a href="explains.html#q5">question 5</a>). A relative speedup compares each environment with itself, so an environment with a slow single thread can show a high speedup and still be slower in seconds. That is why every speedup in this documentation is read next to the time ratio browser / native (ADR 0039), the next section. The paper reports this reading in <code>paper/final/paper.tex</code>, section RQ1.</p>
+    <p class="def"><b>A reference for efficiency.</b> <span data-term="efficiency">Efficiency</span> is the speedup divided by N: the share of each thread's time that became useful work. 1.0 is the ideal; above 0.8 counts as good for code that reads and writes as much memory as an image filter, because the 8 threads share one memory system. The filter's efficiency falls slowly and alike in the three environments: 0.98 at N = 2, 0.93 to 0.95 at N = 4, and at N = 8 0.87 natively and in Chrome and 0.92 in Firefox. The local histogram stays between 0.94 and 1.06 everywhere.</p>
+    <details class="deeper"><summary>In depth: the Firefox value above 8, and why the ratio must come with the speedup</summary>
+      <p>The filter reaches about 7 at N = 8 in every environment. The local histogram reaches 7.8 to 8.5. Firefox's value above 8 at k = 256 (8.48), an efficiency above 1, starts from a slower T<sub>1</sub> (1.27 times native); the paper reports it as not explained. The hardware counters show its one-thread run missing the cache more than its eight-thread run, but they do not say why (<a href="explains.html#q5">question 5</a>). A relative speedup compares each environment with itself, so an environment with a slow single thread can show a high speedup and still be slower in seconds. That is why every speedup in this documentation is read next to the time ratio browser / native (ADR 0039), the next section. The paper reports this reading in <code>paper/final/paper.tex</code>, section RQ1.</p>
     </details>
 
     <h2 id="ratio">Browser over native</h2>
@@ -70,8 +70,8 @@
       <p>The primary RQ1 contrast is the filter's speedup at N = 8, browser over native, tested with Holm over the 10 primary contrasts that were fixed before the campaign (<a href="reading.html#decisions">Ten decisions, a stricter bar</a>):</p>
       <div id="w-primary"></div>
       <p class="src" data-src="campaign-v3-contrasts"></p>
-      <p>Chrome's filter speedup is within a few percent of the native one, and the interval contains 1. Firefox's is 5.5% higher and Holm-significant, but from a slower baseline. In seconds, the filter on one thread takes 1.17 times the native time in Chrome and 1.36 in Firefox, and the ratio does not grow with N: WASM threads cost a factor per thread, not scalability. Firefox scales a little better not because it runs threads better: its loop is slower, and eight slower loops ask less of the shared memory (<a href="explains.html#q2">What explains the results</a>).</p>
-      <aside class="callout note"><p class="callout-title">Note</p><p><b>Chrome faster than native at k = 1.</b> On the local histogram at k = 1, every pixel increments the same counter, a chain bound by <span data-term="store-buffer-store-to-load-forwarding">store forwarding</span>. V8 compiles it as a load, an add and a store; LLVM as one memory-operand <code>inc</code>. Chrome is about 2.7% faster than native there, and the choice of instruction is a likely part of the reason (<a href="../../docs/adr/0060-local-histogram-k1-instruction-choice.md">ADR 0060</a>, <a href="atomics.html#forwarding">Store forwarding at k = 1</a>). The engine's code generator is part of what is measured.</p></aside>
+      <p>Chrome's filter speedup is within a few percent of the native one, and the interval contains 1. Firefox's departs from native from N = 6 and reaches 1.055 times the native speedup at N = 8, Holm-significant, but from a slower baseline. The advantage is smaller by other measures: 1.04 when both speedups are taken against sequential code, and 1.037 with the mean instead of the median of a run's iterations, because Firefox's last measured iteration is often slow. In seconds, the filter on one thread takes 1.17 times the native time in Chrome and 1.36 in Firefox, and the ratio does not grow with N: WASM costs time, not scalability. Firefox's higher speedup does not mean that it runs threads better: its cycles per pixel rise least from 1 to 8 threads, which is consistent with a slower loop asking less of the shared memory (<a href="explains.html#q2">What explains the results</a>).</p>
+      <aside class="callout note"><p class="callout-title">Note</p><p><b>Chrome faster than native at k = 1.</b> On the local histogram at k = 1, every pixel increments the same counter, a chain through <span data-term="store-buffer-store-to-load-forwarding">store forwarding</span>. V8 compiles it as a load, an add and a store; LLVM as one memory-operand <code>inc</code>. Chrome is about 2.7% faster than native there, and the choice of instruction is a likely part of the reason (<a href="../../docs/adr/0060-local-histogram-k1-instruction-choice.md">ADR 0060</a>, <a href="atomics.html#forwarding">Store forwarding at k = 1</a>). The engine's code generator is part of what is measured.</p></aside>
     </details>
     <h3 id="k1-forwarding">The local histogram at k = 1: one counter, one chain</h3>
     <p>At k = 1 every pixel adds to the same counter, so each add waits for the one before it (<a href="atomics.html#forwarding">Store forwarding at k = 1</a>). That makes the local histogram several times slower at k = 1 than at k = 256 with one thread, in every environment, and it is where Chrome is slightly faster than native:</p>
@@ -87,23 +87,25 @@
       <p class="src" data-files="data/earlier/probes/rmw-chain.txt, bench/probes/rmw_chain.c, analysis/extras/jitdump.py, docs/adr/0060-local-histogram-k1-instruction-choice.md"></p>
 
     <h2 id="forkjoin">Fork-join in the results</h2>
-    <p>One cost is not divided by N: starting the threads on a piece of work and waiting for all of them to finish, the <span data-term="fork-join">fork-join</span> (<a href="threads.html#forkjoin">Fork-join and its cost</a>). Every run measures it before its workload, with an empty parallel region: the threads wake, do nothing, and are joined.</p>
-    <div class="controls-row"><span class="muted">Probe:</span><span id="w-probe"></span></div>
+    <p>One cost is not divided by N: entering a parallel region, which wakes the worker threads, and leaving it, which waits for all of them (the <span data-term="fork-join">fork-join</span>, <a href="threads.html#forkjoin">Fork-join and its cost</a>). Every run times it on an empty parallel loop before its warm-up, in two ways (<a href="protocol.html#calibration">Fork-join calibration</a>).</p>
+    <ul>
+      <li><b>Cold</b>: after a pause, so the workers are asleep. Between two measured iterations the single-threaded checksum runs and the workers fall asleep, so <i>every measured iteration</i> starts by waking them.</li>
+      <li><b>Warm</b>: back to back, so the workers are still awake. That is what regions that follow each other closely pay, as in the small images of <a href="extras.html#cutoff">the cutoff campaign</a>.</li>
+    </ul>
     <div id="w-fj"></div>
-    <p class="muted" style="font-size:var(--fs-sm)">Computed by <code>scripts/explainer_data.py</code> from the
-      <code>calibration-warm</code> rows of every run in <code>data/raw/campaign-v3/</code>: the median over runs of
-      each run's median of 20 calls, and the mean of all calls.</p>
-    <p>At N = 8 one empty fork-join costs about 110 µs in Chrome and 60 µs in Firefox against 7.9 µs natively: eight to fourteen times more. Compare it with the work: one pass of the filter over the 8192 x 8192 image takes several milliseconds, so the fork-join is about 3% of it in Chrome and 0.2% natively. With large pieces of work it is negligible; with pieces of a few hundred microseconds it is the main cost. <a href="extras.html#cutoff">The cutoff campaign</a> measures where that limit is.</p>
-    <details class="deeper"><summary>In depth: the step at N = 8 and the clock ticks</summary>
-      <p>All three environments step up at N = 8, likely because the coordinating thread then shares the 8 cores with N workers. Below N = 8 the browser values are one or two clock ticks (<code>performance.now()</code> ticks in 5 µs in Chrome and 20 µs in Firefox), so the browser medians there are coarse. The N = 8 medians are 110, 60 and 7.9 µs and the means 164, 91 and 46 µs. <a href="protocol.html#calibration">Fork-join calibration</a> explains the warm and cold samples.</p>
+    <p class="src" data-src="campaign-v3-fork-join"></p>
+    <p>Waking the 8 sleeping workers takes 195 µs natively, 405 in Chrome and 220 in Firefox (medians, filter runs): 6, 11 and 5% of a filter iteration on the 8192 x 8192 image. When regions follow each other back to back, the workers are still awake, and entering an empty region costs 5.4 µs natively against 25 in Chrome and 20 (one clock tick) in Firefox. The cost of entering a region does not shrink with the work, so with regions of less than about a millisecond the browsers scale worse; <a href="extras.html#cutoff">the cutoff campaign</a> measures that.</p>
+    <details class="deeper"><summary>In depth: the probes and the clock ticks</summary>
+      <p>The cold values are the median over the 30 filter runs of each run's median of 20 cold calls of the empty <code>par_iter</code>; the warm values are the median over all 270 runs of each environment and N of the warm calls. The table also has a <code>broadcast</code> probe, which runs an empty closure on every thread; the paper uses the <code>par_iter</code> one, which is what a measured iteration does. Below N = 8 the warm browser values are one or two clock ticks (<code>performance.now()</code> ticks in 5 µs in Chrome and 20 µs in Firefox), so they are coarse.</p>
     </details>
 
     <h2 id="answer">The answer to RQ1</h2>
     <div class="stats" id="w-answer-stats"></div>
-    <p><b>With enough work per parallel region, the same Rust/Rayon code scales in the browser as it does natively.</b> The filter's efficiency at N = 8 is 0.87 natively, 0.87 in Chrome and 0.92 in Firefox. The speedups agree within a few percent. The time ratio browser / native does not grow with N, in strong and in weak scaling (<a href="extras.html#weak">Weak scaling</a>). WASM costs a factor per thread that does not grow with N and is divided with the work. What is not divided is the fork-join of each region, several times slower in the browsers.</p>
-    <p class="takeaway"><strong>In summary.</strong> Threads help the browser as much as they help native code. The browser is 17 to 36% slower per thread on the filter, and more threads do not make that worse. Starting and joining the threads stays expensive, so keep each parallel region large.</p>
+    <p><b>With tens of milliseconds of work per parallel region, speedup and efficiency evolve with N in WASM as they do natively.</b> The filter's efficiency at N = 8 is 0.87 natively, 0.87 in Chrome and 0.92 in Firefox. Chrome's speedup is 0.996 times the native one; Firefox's 1.055. The time ratio browser / native does not grow with N, in strong and in weak scaling (<a href="extras.html#weak">Weak scaling</a>). WASM costs about a third more instructions per pixel, a factor in time that is divided with the work. With less than about a millisecond of work per region the browsers scale worse, because entering a region costs them several times more.</p>
+    <p class="takeaway"><strong>In summary.</strong> Threads help the browser as much as they help native code. The browser is 17 to 36% slower per thread on the filter, and more threads do not make that worse. Entering a region costs the browsers several times more than native, so keep each parallel region large.</p>
     <details class="deeper"><summary>In depth: where the constant factor and the lost efficiency come from</summary>
-      <p>The literature attributes the per-thread factor to the engines' code generation and to bounds-checked accesses to linear memory (Jangda et al. 2019, Szewczyk et al. 2022). The counters of the loop measured it for the filter: both engines run about a third more instructions per pixel than native code (<a href="explains.html#q3">question 3</a>). The lost efficiency (0.87, not 1) is not a serial part: the timed region has none. The filter's <span data-term="karp-flatt">Karp-Flatt</span> serial fraction at N = 8 is small in all three environments (<a href="reading.html#karp">Karp-Flatt</a>) and reads as a cost of running in parallel. With eight threads a pixel costs the same instructions and more cycles (8.5% more natively), with more cache misses: the eight threads contend for the memory they share. That explains about half of the lost efficiency natively; the rest is time in which a core does not run the loop at all (<a href="explains.html#q1">question 1</a>). The <a href="extras.html#simd">SIMD builds</a> point the same way for the native builds and for Firefox: the faster one thread goes through memory, the less eight threads gain. Chrome does not fit that line: it goes through memory more slowly than native and has the native efficiency.</p>
+      <p>The literature attributes the per-thread factor to the engines' code generation and to bounds-checked accesses to linear memory (Jangda et al. 2019, Szewczyk et al. 2022). The counters of the loop measured it for the filter: both engines run about a third more instructions per pixel than native code (5.52 and 5.41 against 4.10). Chrome executes them faster, 1.24 cycles per pixel against 1.07 natively, so 1.16 times the native time; Firefox more slowly, 1.45 cycles, 1.36 times (<a href="explains.html#q3">question 3</a>).</p>
+      <p>The lost efficiency (0.87, not 1) is not a serial part: the timed region has none. Amdahl's law would read a sub-linear speedup as a serial part; the <span data-term="karp-flatt">Karp-Flatt</span> fraction asks which serial part would explain it, and natively it rises from 0.018 at N = 2 to 0.021 at N = 8 (<a href="reading.html#karp">Karp-Flatt</a>). A fraction that grows with N means an overhead that grows with the threads, not a serial part: here, the wake of the workers and the cores competing for memory. From 1 to 8 threads the instructions per pixel stay the same, while the cycles per pixel rise by 8.5% natively, 4.9% in Chrome and 3.2% in Firefox, and the cache misses rise too, as when cores compete for memory: each pass reads 64 MB and writes 64 MB. Together with the cold wake this roughly accounts for the time lost to the ideal (T<sub>8</sub> - T<sub>1</sub>/8 per iteration): 240 plus 195 µs against 424 natively, 123 plus 220 against 349 in Firefox, and 162 plus 405 against 515 in Chrome (<a href="explains.html#q1">question 1</a>). Chrome matches the native efficiency because its loop scales better while its wake costs about twice as much. The <a href="extras.html#simd">SIMD builds</a> agree: without vector instructions the efficiency at N = 8 is 0.97 to 0.98 in all three environments, and with native 256-bit ones (AVX2) it falls to 0.72.</p>
       <div id="w-kf"></div>
       <p class="src" data-src="campaign-v3-karp-flatt"></p>
     </details>
@@ -222,25 +224,26 @@ window.page = function (UI) {
     { label: "Rejected", value: function (r) { return r.rejected; } }
   ]));
 
-  var FJ = (UI.D.forkJoin || []);
-  UI.segmented($("#w-probe"), [{ value: "broadcast", label: "broadcast" }, { value: "par-iter", label: "empty par_iter" }], function (probe) {
-    var host = $("#w-fj");
-    host.innerHTML = "";
+  (function () {
+    function fj(env, n, workload, phase) {
+      var r = UI.row("campaign-v3-fork-join", { environment: env, threads: n, workload: workload, probe: "par-iter", phase: phase });
+      return r ? UI.fmt(r.median_of_run_medians_us, 1) : "-";
+    }
     var rows = THREADS.map(function (n) {
       var o = { n: n };
-      ENVS.forEach(function (e) {
-        var r = FJ.filter(function (x) { return x.environment === e[0] && x.threads === n && x.probe === probe; })[0];
-        o[e[0]] = r ? UI.fmt(r.median_us, 1) + " (" + UI.fmt(r.mean_us, 1) + ")" : "-";
-      });
+      ENVS.forEach(function (e) { o[e[0] + "c"] = fj(e[0], n, "filter", "cold"); o[e[0] + "w"] = fj(e[0], n, "all", "warm"); });
       return o;
     });
-    host.appendChild(UI.table(rows, [
+    $("#w-fj").appendChild(UI.table(rows, [
       { label: "N", key: "n", num: true },
-      { label: "Native, µs median (mean)", key: "native", num: true },
-      { label: "Chrome", key: "chrome", num: true },
-      { label: "Firefox", key: "firefox", num: true }
+      { label: "Native cold, µs", key: "nativec", num: true },
+      { label: "warm", key: "nativew", num: true },
+      { label: "Chrome cold", key: "chromec", num: true },
+      { label: "warm", key: "chromew", num: true },
+      { label: "Firefox cold", key: "firefoxc", num: true },
+      { label: "warm", key: "firefoxw", num: true }
     ]));
-  });
+  })();
 
   ENVS.forEach(function (e) {
     var r = UI.row("campaign-v3-scaling", { environment: e[0], workload: "filter", threads: 8 });
@@ -265,7 +268,7 @@ window.page = function (UI) {
     return { env: e[1], k1: a && a.center_ns / 1e6, k256: b && b.center_ns / 1e6, px: a && a.center_ns / (8192 * 8192) };
   });
   $("#sf-table").appendChild(UI.table(sf, [
-    { label: "Private histogram, N = 1", key: "env" },
+    { label: "Local histogram, N = 1", key: "env" },
     { label: "k = 1 (ms per iteration)", num: true, value: function (r) { return fmt(r.k1, 1); } },
     { label: "k = 256 (ms)", num: true, value: function (r) { return fmt(r.k256, 1); } },
     { label: "k = 1 / k = 256", num: true, value: function (r) { return fmt(r.k1 / r.k256, 1); } },

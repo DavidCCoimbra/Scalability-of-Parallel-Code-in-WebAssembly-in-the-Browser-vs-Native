@@ -228,20 +228,20 @@
     <p>Each run takes 20 samples of each of two kinds:</p>
     <ul>
       <li><b>warm</b>: back to back, so the workers are still awake and looking for work;</li>
-      <li><b>cold</b>: each after a pause at least as long as the checksum of the workload, so the workers are asleep, as they are before every measured iteration. Cold minus warm is the cost of waking them.</li>
+      <li><b>cold</b>: each after a pause at least as long as the checksum of the workload, so the workers are asleep, as they are before every measured iteration: the single-threaded checksum runs between iterations, and the workers fall asleep. The cold sample is what each measured iteration pays to wake them.</li>
     </ul>
-    <p>The warm sample, as the median over runs of the median of the 20 samples of each run, in microseconds:</p>
+    <p>The empty <code>par_iter</code>, as the median over runs of the median of the 20 samples of each run, in microseconds. Cold is over the 30 filter runs of each configuration, warm over all 270 runs of each environment and N:</p>
     <div id="fj-table"></div>
     <div id="fj-bars"></div>
-    <p class="src" data-files="data/raw/campaign-v3/, bench/src/calibration.rs, scripts/explainer_data.py"></p>
-    <p>At N = 8 the browsers pay about 110 µs (Chrome) and 60 µs (Firefox) against 7.9 µs natively. Against a filter iteration of several milliseconds that is negligible; against a small parallel region it dominates, which <a href="extras.html#cutoff">Cutoff: the smallest image worth threading</a> measures.</p>
+    <p class="src" data-src="campaign-v3-fork-join"></p>
+    <p>At N = 8, waking the sleeping workers takes 195 µs natively, 405 in Chrome and 220 in Firefox: 6, 11 and 5% of a filter iteration. Back to back, with the workers awake, entering a region costs 5.4 µs natively against 25 in Chrome and 20 (one clock tick) in Firefox. Against a small parallel region these costs dominate, which <a href="extras.html#cutoff">the cutoff campaign</a> measures.</p>
     <details class="deeper"><summary>In depth: the step at N = 8, the clock ticks and the code</summary>
-      <p>All three environments step up at N = 8, likely because the coordinating thread then shares the 8 cores with N workers. Below N = 8 the browser values are one or two ticks of their coarse clocks (<span data-term="performance-now">performance.now()</span> steps by 5 µs in Chrome and 20 µs in Firefox), so a 0 there means "under one tick", not zero cost.</p>
+      <p>The warm values step up at N = 8, likely because the coordinating thread then shares the 8 cores with N workers. Below N = 8 the warm browser values are one or two ticks of their coarse clocks (<span data-term="performance-now">performance.now()</span> steps by 5 µs in Chrome and 20 µs in Firefox), so a 0 there means "under one tick", not zero cost.</p>
       <div data-code="bench/src/calibration.rs|pub fn calibrate_probes|12" data-title="The calibration inside every run"></div>
     </details>
     <details class="deeper"><summary>In depth: the empty broadcast, and how the calibration table is computed</summary>
       <div data-code="bench/src/calibration/empty_broadcast.rs|fn fork_join(|6" data-title="The empty broadcast: only wake-up and join are left"></div>
-      <p class="muted" style="font-size:var(--fs-sm)">The table is computed by <code>scripts/explainer_data.py</code> from the calibration rows of <code>data/raw/campaign-v3</code>: all 30 runs of every configuration, 270 per environment and N. <code>broadcast</code> runs an empty closure on every thread; <code>par_iter</code> is an empty parallel iterator.</p>
+      <p class="muted" style="font-size:var(--fs-sm)">The table <code>campaign-v3-fork-join.csv</code> is computed by the analysis from the calibration rows of <code>data/raw/campaign-v3</code>. It has two probes: <code>broadcast</code> runs an empty closure on every thread; <code>par_iter</code> is an empty parallel iterator, the shape of a measured iteration, and the one quoted here and in the paper.</p>
     </details>
 
     <p class="takeaway"><strong>In summary.</strong> A run is one fresh start of one program, and it gives one number. The same Rust code times the workload in all three environments; the harness differs only in how it starts the program (flags or a URL) and how the result reaches the disk (printed, or posted to a local server). Each configuration has 30 runs, each run discards its warm-up iterations, browser runs wait 3 s first, and the runs of the three environments are shuffled into one order.</p>
@@ -326,17 +326,22 @@ window.page = function (UI) {
   ]));
 
   // --- fork-join -------------------------------------------------------------------------------------------
-  var FJ = (D.forkJoin || []).filter(function (r) { return r.probe === "broadcast"; });
   var Ns = [1, 2, 4, 6, 7, 8];
-  function fj(env, n) { var r = FJ.filter(function (x) { return x.environment === env && x.threads === n; })[0]; return r ? r.median_us : null; }
-  $("#fj-table").appendChild(UI.table(["native", "chrome", "firefox"].map(function (e) { return { env: e }; }), [
-    { label: "Environment", value: function (r) { return el("span", { class: r.env + "-ink", text: ENV_NAME[r.env] }); } }
+  function fj(env, n, phase) {
+    var r = UI.row("campaign-v3-fork-join", { environment: env, threads: n, workload: phase === "cold" ? "filter" : "all", probe: "par-iter", phase: phase });
+    return r ? r.median_of_run_medians_us : null;
+  }
+  var rows = [];
+  ["native", "chrome", "firefox"].forEach(function (e) { ["cold", "warm"].forEach(function (ph) { rows.push({ env: e, phase: ph }); }); });
+  $("#fj-table").appendChild(UI.table(rows, [
+    { label: "Environment", value: function (r) { return el("span", { class: r.env + "-ink", text: ENV_NAME[r.env] }); } },
+    { label: "Entry", value: function (r) { return r.phase; } }
   ].concat(Ns.map(function (n) {
-    return { label: "N = " + n, value: function (r) { return fmt(fj(r.env, n), 1); }, num: true };
+    return { label: "N = " + n, value: function (r) { return fmt(fj(r.env, n, r.phase), 1); }, num: true };
   }))));
-  $("#fj-bars").appendChild(UI.bars([{ label: "Warm broadcast, N = 8", values: ["native", "chrome", "firefox"].map(function (e) {
-    return { name: ENV_NAME[e], label: ENV_NAME[e], value: fj(e, 8), cls: e };
-  }) }], { digits: 1, unit: " µs" }));
+  $("#fj-bars").appendChild(UI.bars(["cold", "warm"].map(function (ph) { return { label: (ph === "cold" ? "Cold" : "Warm") + " entry, N = 8", values: ["native", "chrome", "firefox"].map(function (e) {
+    return { name: ENV_NAME[e], label: ENV_NAME[e], value: fj(e, 8, ph), cls: e };
+  }) }; }), { digits: 1, unit: " µs" }));
   })();
   (function () {
   var el = UI.el, $ = UI.$, D = UI.D;

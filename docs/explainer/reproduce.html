@@ -135,7 +135,11 @@ window.page = function (UI) {
   function scale(env, workload, k, n, table) { return sc(table || "campaign-v3-scaling", { environment: env, workload: workload, threads: n, k: k == null ? "" : k }); }
   function list(f, d) { return ENVS.map(function (e) { return fmt(f(e), d); }).join(" / "); }
   function range(values, d) { var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values); return fmt(lo, d) === fmt(hi, d) ? fmt(lo, d) : fmt(lo, d) + " to " + fmt(hi, d); }
-  function fj(env, stat) { var r = (D.forkJoin || []).filter(function (x) { return x.environment === env && x.threads === 8 && x.probe === "broadcast"; })[0]; return r ? r[stat] : null; }
+  function fj(env, workload, phase) { var r = UI.row("campaign-v3-fork-join", { environment: env, threads: 8, workload: workload, probe: "par-iter", phase: phase }); return r ? r.median_of_run_medians_us : null; }
+  function parts(env, k) { return UI.row("campaign-v3-rq2-threads", { environment: env, k: k }); }
+  function part(env, col, digits) { return [1, 4, 16, 256].map(function (k) { return fmt(parts(env, k)[col], digits); }).join(" / "); }
+  function loop(env, n, counter) { return UI.row("perf-loop-v3-counters", { environment: env, workload: "filter", threads: n, counter: counter }).per_pixel; }
+  function tierMs(env, wl, k, n, variant) { return UI.row("tier-v3-arms", { environment: env, workload: wl, k: k, threads: n, variant: variant }).center_ns / 1e6; }
   var rob = UI.rows("campaign-v3-robustness"), rej = rob.filter(function (r) { return r.rejected === "yes"; });
   var primaries = UI.rows("campaign-v3-contrasts").filter(function (r) { return r.primary === "yes"; });
   function halfWidth(q) {
@@ -148,16 +152,42 @@ window.page = function (UI) {
       data: function () { return list(function (e) { return scale(e, "filter", null, 8).speedup; }, 2); } },
     { what: "Filter efficiency at N = 8", paper: "0.87 / 0.87 / 0.92", src: "campaign-v3-scaling",
       data: function () { return list(function (e) { return scale(e, "filter", null, 8).efficiency; }, 2); } },
-    { what: "RQ1: Chrome's filter speedup over native's, 99.5 % CI", paper: "1.00 [0.99, 1.00]", src: "campaign-v3-contrasts",
-      data: function () { var r = ctr("chrome", "filter"); return fmt(r.effect, 2) + " [" + fmt(r.primary_low, 2) + ", " + fmt(r.primary_high, 2) + "]"; } },
-    { what: "RQ1: Firefox's filter speedup over native's", paper: "about 1.05, rejected", src: "campaign-v3-contrasts",
-      data: function () { var r = ctr("firefox", "filter"); return fmt(r.effect, 2) + ", " + (r.rejected === "yes" ? "rejected" : "not rejected"); } },
-    { what: "RQ2: Chrome's atomic/local ratio over native's, k = 1, 4, 16", paper: "1.4 to 2.3", src: "campaign-v3-contrasts",
-      data: function () { return range([1, 4, 16].map(function (k) { return ctr("chrome", "hist-atomic", k).effect; }), 1); } },
-    { what: "RQ2: the same for Chrome at k = 256", paper: "0.42", src: "campaign-v3-contrasts",
-      data: function () { return fmt(ctr("chrome", "hist-atomic", 256).effect, 2); } },
-    { what: "RQ2: Firefox at k = 1", paper: "no detectable difference", src: "campaign-v3-contrasts",
-      data: function () { var r = ctr("firefox", "hist-atomic", 1); return fmt(r.effect, 2) + " [" + fmt(r.primary_low, 2) + ", " + fmt(r.primary_high, 2) + "], " + (r.rejected === "yes" ? "rejected" : "not rejected"); } },
+    { what: "RQ1: Chrome's filter speedup over native's, 99.5 % CI", paper: "0.996 [0.987, 1.004]", src: "campaign-v3-contrasts",
+      data: function () { var r = ctr("chrome", "filter"); return fmt(r.effect, 3) + " [" + fmt(r.primary_low, 3) + ", " + fmt(r.primary_high, 3) + "]"; } },
+    { what: "RQ1: Firefox's filter speedup over native's, 99.5 % CI", paper: "1.055 [1.034, 1.072], rejected", src: "campaign-v3-contrasts",
+      data: function () { var r = ctr("firefox", "filter"); return fmt(r.effect, 3) + " [" + fmt(r.primary_low, 3) + ", " + fmt(r.primary_high, 3) + "], " + (r.rejected === "yes" ? "rejected" : "not rejected"); } },
+    { what: "RQ1: Firefox's advantage against sequential code; with the mean of a run", paper: "1.04; 1.037", src: "campaign-v3-sequential, campaign-v3-sensitivity",
+      data: function () {
+        var f = UI.row("campaign-v3-sequential", { environment: "firefox", workload: "filter", threads: 8 }), n = UI.row("campaign-v3-sequential", { environment: "native", workload: "filter", threads: 8 });
+        var m = UI.row("campaign-v3-sensitivity", { question: "RQ1", environment: "firefox" });
+        return fmt(f.speedup_vs_sequential / n.speedup_vs_sequential, 2) + "; " + fmt(m.summary_mean_effect, 3); } },
+    { what: "RQ2 at N = 8: Chrome at k = 1, 4, 16, 256", paper: "2.26 / 1.77 / 1.42 / 0.42", src: "campaign-v3-contrasts",
+      data: function () { return [1, 4, 16, 256].map(function (k) { return fmt(ctr("chrome", "hist-atomic", k).effect, 3); }).join(" / "); } },
+    { what: "RQ2 at N = 8: Firefox at k = 1, 4, 16, 256; rejected", paper: "1.01 / 0.97 / 0.83 / 0.80; three of four", src: "campaign-v3-contrasts",
+      data: function () { var rs = [1, 4, 16, 256].map(function (k) { return ctr("firefox", "hist-atomic", k); });
+        return rs.map(function (r) { return fmt(r.effect, 2); }).join(" / ") + "; " + rs.filter(function (r) { return r.rejected === "yes"; }).length + " of 4"; } },
+    { what: "RQ2 with one thread: Chrome, k = 1, 4, 16, 256", paper: "1.89 / 1.45 / 1.03 / 0.88", src: "campaign-v3-rq2-threads",
+      data: function () { return part("chrome", "effect_one_thread", 2); } },
+    { what: "RQ2 with one thread: Firefox, k = 1, 4, 16, 256", paper: "1.00 / 0.98 / 0.79 / 0.79", src: "campaign-v3-rq2-threads",
+      data: function () { return part("firefox", "effect_one_thread", 2); } },
+    { what: "What 8 threads add: Chrome, k = 1, 4, 16, 256", paper: "1.20 / 1.22 / 1.38 / 0.47", src: "campaign-v3-rq2-threads",
+      data: function () { return part("chrome", "added_by_threads", 2); } },
+    { what: "Firefox: time sharing adds over native's, largest distance from 1", paper: "within 5.5 %", src: "campaign-v3-rq2-decomposition",
+      data: function () { return fmt(100 * Math.max.apply(null, [1, 4, 16, 256].map(function (k) { return Math.abs(UI.row("campaign-v3-rq2-decomposition", { environment: "firefox", k: k, quantity: "excess" }).ratio - 1); })), 1) + " %"; } },
+    { what: "Firefox's local histogram over native's at N = 1, k = 16 and 256", paper: "1.27", src: "campaign-v3-scaling",
+      data: function () { return [16, 256].map(function (k) { return fmt(scale("firefox", "hist-local", k, 1).center_ns / scale("native", "hist-local", k, 1).center_ns, 2); }).join(", "); } },
+    { what: "Native atomic histogram at k = 256, N = 1 / 4 / 8 (ms)", paper: "380 / 640 / 415", src: "campaign-v3-scaling",
+      data: function () { return [1, 4, 8].map(function (n) { return fmt(scale("native", "hist-atomic", 256, n).center_ns / 1e6, 0); }).join(" / "); } },
+    { what: "Chrome's one-thread effect at k = 1 with V8's baseline compiler", paper: "1.11", src: "tier-v3-arms, campaign-v3-scaling",
+      data: function () { return fmt((tierMs("chrome", "hist-atomic", 1, 1, "baseline") / tierMs("chrome", "hist-local", 1, 1, "baseline")) / (scale("native", "hist-atomic", 1, 1).center_ns / scale("native", "hist-local", 1, 1).center_ns), 2); } },
+    { what: "Atomic histogram at k = 256, N = 8: V8 baseline, native (ms)", paper: "270, 414", src: "tier-v3-arms",
+      data: function () { return fmt(tierMs("chrome", "hist-atomic", 256, 8, "baseline"), 0) + ", " + fmt(tierMs("native", "hist-atomic", 256, 8, "-"), 0); } },
+    { what: "Filter instructions per pixel, one thread (native / Chrome / Firefox)", paper: "4.10 / 5.52 / 5.41", src: "perf-loop-v3-counters",
+      data: function () { return list(function (e) { return loop(e, 1, "instructions"); }, 2); } },
+    { what: "Filter cycles per pixel, one thread", paper: "1.07 / 1.24 / 1.45", src: "perf-loop-v3-counters",
+      data: function () { return list(function (e) { return loop(e, 1, "cycles"); }, 2); } },
+    { what: "Filter cycles per pixel, rise from 1 to 8 threads", paper: "8.5 / 4.9 / 3.2 %", src: "perf-loop-v3-rises",
+      data: function () { return list(function (e) { return 100 * (UI.row("perf-loop-v3-rises", { environment: e, workload: "filter", threads: 8, counter: "cycles" }).over_one_thread - 1); }, 1) + " %"; } },
     { what: "Atomic histogram speedup at k = 256, N = 8", paper: "0.92 / 1.96 / 0.97", src: "campaign-v3-scaling",
       data: function () { return list(function (e) { return scale(e, "hist-atomic", 256, 8).speedup; }, 2); } },
     { what: "Atomic over local time at k = 1, N = 1 (Chrome, native)", paper: "4.6, 2.5", src: "campaign-v3-scaling",
@@ -166,12 +196,12 @@ window.page = function (UI) {
       data: function () { return "±" + fmt(halfWidth("RQ1"), 1) + " %, ±" + fmt(halfWidth("RQ2"), 1) + " %"; } },
     { what: "Mann-Whitney: smallest |δ| of the rejected contrasts; how many with |δ| = 1", paper: "0.74; six", src: "campaign-v3-robustness",
       data: function () { return fmt(Math.min.apply(null, rej.map(function (r) { return Math.abs(r.cliffs_delta); })), 2) + "; " + rej.filter(function (r) { return Math.abs(r.cliffs_delta) === 1; }).length; } },
-    { what: "Warm fork-join, empty broadcast at N = 8, median (µs)", paper: "7.9 / 110 / 60", src: "",
-      data: function () { return list(function (e) { return fj(e, "median_us"); }, 1); } },
-    { what: "The same, mean of all calls (µs)", paper: "46 / 164 / 91", src: "",
-      data: function () { return list(function (e) { return fj(e, "mean_us"); }, 0); } },
-    { what: "Karp-Flatt serial fraction of the filter at N = 8", paper: "0.021 / 0.022 / 0.013", src: "campaign-v3-karp-flatt",
-      data: function () { return list(function (e) { return scale(e, "filter", null, 8, "campaign-v3-karp-flatt").serial_fraction; }, 3); } },
+    { what: "Waking 8 sleeping workers: cold empty par_iter at N = 8, filter runs (µs)", paper: "195 / 405 / 220", src: "campaign-v3-fork-join",
+      data: function () { return list(function (e) { return fj(e, "filter", "cold"); }, 0); } },
+    { what: "Back-to-back entry: warm empty par_iter at N = 8, all runs (µs)", paper: "5 / 25 / 20", src: "campaign-v3-fork-join",
+      data: function () { return list(function (e) { return fj(e, "all", "warm"); }, 1); } },
+    { what: "Native Karp-Flatt fraction of the filter, N = 2 to N = 8", paper: "0.018 to 0.022", src: "campaign-v3-karp-flatt",
+      data: function () { return fmt(scale("native", "filter", null, 2, "campaign-v3-karp-flatt").serial_fraction, 3) + " to " + fmt(scale("native", "filter", null, 8, "campaign-v3-karp-flatt").serial_fraction, 3); } },
     { what: "Weak scaling efficiency of the filter at N = 8", paper: "0.86 / 0.85 / 0.92", src: "weak-v3-scaling",
       data: function () { return list(function (e) { return scale(e, "filter", null, 8, "weak-v3-scaling").weak_efficiency; }, 2); } },
     { what: "Private atomics at k = 1: Chrome time over native's, every N", paper: "1.83 to 1.85", src: "extras-v3-scaling",

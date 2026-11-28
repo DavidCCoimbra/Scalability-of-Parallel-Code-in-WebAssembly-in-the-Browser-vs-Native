@@ -51,7 +51,7 @@
     <div class="grid two">
       <div class="card"><h3>Only one machine</h3><p>Every number comes from one PC, one CPU and one operating system. Another CPU, above all one whose cores share cache lines differently, could move the RQ2 numbers. The study states what the machine is and claims no more.</p></div>
       <div class="card"><h3>Crowded cores at N = 8</h3><p>With 8 threads on 8 cores, the browser's own threads and the coordinating worker have no other core to run on. How much they take during a timed iteration was not established, so the N = 8 results of the browsers may include it.</p></div>
-      <div class="card"><h3>Explanations at different levels</h3><p>Why Chrome pays more for a shared counter was tested by changing one thing, the instructions of the add, and the effect followed. Why the same instructions win at k = 256 is a proposed mechanism. Why the filter scales as it does is supported by measurements that agree, not proven (<a href="explains.html">What explains the results</a>).</p></div>
+      <div class="card"><h3>Explanations at different levels</h3><p>Why Chrome pays more for a shared counter was tested by changing one thing, the instructions of the add, and the effect followed. Why Chrome wins at k = 256 is not established: two explanations fit equally well. Why the filter scales as it does is supported by measurements that agree, not proven (<a href="explains.html">What explains the results</a>).</p></div>
       <div class="card" style="border-color: var(--accent)"><h3>And one limit: "no difference" is not "the same"</h3><p>A comparison that finds no difference shows only that the difference is smaller than the interval resolves; the widest intervals are below. A real difference smaller than that goes unnoticed.</p></div>
     </div>
     <div class="stats" id="w-widths"></div>
@@ -64,7 +64,7 @@
     </details>
 
     <h2 id="construct">Construct</h2>
-    <p><b>Do the numbers measure what the questions ask?</b> A speedup that hides which environment is faster in seconds, a metric that counts the wrong cost, a counter read as a cause: each measures something real, but not what was asked.</p>
+    <p><b>Do the numbers measure what the questions ask?</b> A speedup that hides which environment is faster in seconds, a metric that counts the wrong cost, a counter read as a cause: each measures something real, but not what was asked. Synchronization here is one kind, an atomic add on padded counters; mutexes and wait/notify, where browsers differ most from an operating system, were not measured. The primary RQ2 contrasts are levels at N = 8; the part due to threads is exploratory.</p>
     <details class="deeper"><summary>In depth: threat, control, what is left</summary>
       <div id="w-construct"></div>
     </details>
@@ -76,12 +76,12 @@
     </details>
 
     <h2 id="conclusion">Conclusion</h2>
-    <p><b>Do the numbers support the conclusions?</b> Enough runs, the right unit of analysis, a bar raised for ten tests, and "not rejected" never read as "equal" (<a href="reading.html#notproof">Not rejecting is not proof</a>).</p>
+    <p><b>Do the numbers support the conclusions?</b> Enough runs, the right unit of analysis, a bar raised for ten tests, and "not rejected" never read as "equal" (<a href="reading.html#notproof">Not rejecting is not proof</a>). A rejection can also be small: Firefox at k = 4 is 0.97. The intervals cover the variation between runs of one build in one session, not between builds or reboots.</p>
     <details class="deeper"><summary>In depth: threat, control, what is left</summary>
       <div id="w-conclusion"></div>
     </details>
     <p class="src" data-files="docs/adr/0080-threats-to-validity.md, paper/final/paper.tex"></p>
-    <p class="takeaway"><strong>In summary.</strong> The results hold for this machine and this configuration, and the replication on a second build reproduced them. Their limits are stated: one PC, possible oversubscription at N = 8, explanations labelled as tested, supported or open, and a few percent of difference that the intervals cannot resolve.</p>
+    <p class="takeaway"><strong>In summary.</strong> The results hold for this machine and this configuration, and the replication on a second build reproduced them. Their limits are stated: one PC, possible oversubscription at N = 8, explanations labelled as tested, supported or not established, synchronization measured as one kind of atomic add, and a few percent of difference that the intervals cannot resolve.</p>
 
     <footer class="pager" id="pager"></footer>
   </article>
@@ -177,10 +177,10 @@ window.page = function (UI) {
   ]);
   list($("#w-construct"), [
     ["Relative speedup hides absolute differences", "The browser / native time ratio is reported next to every speedup (ADR 0039), and the absolute speedup against native's one-thread time is tabulated (ADR 0082).", "The points of one speedup curve share their T1, so an error in T1 shifts the whole curve."],
-    ["A slow one-thread baseline", "The sequential references of measured/v3: the pool of one thread costs between -7% and +5% against code with no pool.", "None for the pool. Firefox's local histogram at k = 16 and 256 has a one-thread run that misses the cache more, which is why its speedup passes 8 (ADR 0091)."],
-    ["The RQ2 metric is a ratio of ratios", "log T_atomic - log T_local within the same k removes the input's own cost (ADR 0026); it is shown with its two factors (ADR 0078). Since measured/v3 both histograms build their tasks through the same grain control.", "The environment gap of the local control moves the number as much as the atomics do: Firefox's values under 1 come from its local histogram, not from cheaper atomics."],
-    ["The explanation of RQ2", "A native probe that changes only the instructions of the add comes within 3% of Chrome's one-thread times and reproduces the direction of the effect at k = 256 (14% from Chrome's time); the tier campaign shows the penalty at k = 1 follows V8's optimizing compiler (ADR 0089).", "The mechanism at k = 256 is proposed, not tested. The probe pins its threads and gives them fixed slices, so it shows the sequence is enough, not that nothing else contributes. One prediction of the tier campaign failed in part and is kept as such."],
-    ["The explanation of RQ1", "Counters of the loop alone, the SIMD builds and the cutoff agree, and one intervention inside each engine (the baseline compiler) goes the same way (ADR 0091).", "These are correlations: support, not proof. They explain about half of the lost efficiency natively; what Chrome loses outside the loop was not measured."],
+    ["A slow one-thread baseline", "The sequential references of measured/v3: the pool of one thread costs between -7% and +5% against code with no pool.", "None for the pool. Firefox's local histogram at k = 16 and 256 has a one-thread run that misses the cache more; its efficiency above 1 at N = 8 is not explained (ADR 0091)."],
+    ["The RQ2 metric is a ratio of ratios", "log T_atomic - log T_local within the same k removes the input's own cost (ADR 0026); it is shown with its two factors (ADR 0078). Since measured/v3 both histograms build their tasks through the same grain control.", "The environment gap of the local control moves the number as much as the atomics do: Firefox's values under 1 come from its slower local histogram, not from cheaper atomics. The time sharing adds (atomic minus local) is reported next to it, and is within 5.5% of native for Firefox."],
+    ["The explanation of RQ2", "A native probe that changes only the instructions of the add comes within 3% of Chrome's one-thread times and reproduces the direction of the effect at k = 256; with V8's baseline compiler Chrome's one-thread effect at k = 1 falls from 1.89 to 1.11 (ADR 0089).", "The mechanism at k = 256 is not established: V8's baseline lock xadd also beats native there (270 against 414 ms), so a plain load that overlaps and a loop that asks for lines less often fit equally well. The probe does not reproduce the level at k = 1 with 8 threads. The probe pins its threads and gives them fixed slices, so it shows the sequence is enough, not that nothing else contributes. One prediction of the tier campaign failed in part and is kept as such."],
+    ["The explanation of RQ1", "Counters of the loop alone, the SIMD builds and the cutoff agree, and one intervention inside each engine (the baseline compiler) goes the same way (ADR 0091).", "These are correlations: support, not proof. The rise in cycles and the cold wake of the workers roughly account for the lost time (240 plus 195 µs against 424 natively); the rise is consistent with cores competing for memory, which the counters do not prove."],
     ["The dip at N = 6 and 7", "Tested with fixed grains at those thread counts.", "Not explained: the splitting hypothesis was not supported, and placement was not tested."],
     ["Contention levels", "Padding keeps each counter on its own line, checked with perf c2c in WASM memory on the earlier build (ADRs 0049, 0072); the counter table is unchanged.", "Not repeated on measured/v3."]
   ]);
@@ -189,7 +189,7 @@ window.page = function (UI) {
     ["Far from how a user's browser runs", "P-cores only, SMT and turbo off, chosen for reproducibility (ADRs 0001, 0002, 0025).", "A real desktop has turbo, SMT and other tabs."],
     ["Two pinned browser versions, headless", "Chrome for Testing matches stable within about 1.3% (ADR 0050); headful differs by at most 0.3% (ADR 0046).", "Other versions may compile atomics differently: with another instruction sequence the same engine shows no penalty at k = 1."],
     ["Work that lives in memory, not in cache", "128 MiB for the filter's two images and 64 MiB for the histograms, against a 36 MB last-level cache. The in-cache regime appears only in the cutoff campaigns.", "The results hold for large work per parallel region that streams from memory. A slower environment asks less of that memory, which is part of Firefox's higher speedup."],
-    ["Two workloads, uniform random inputs", "The cutoff and grain campaigns cover smaller regions (ADRs 0064 to 0067); the extras add sorts.", "Inputs have no spatial structure. The cutoff sizes are lower bounds for a single call, and no size measured reached break-even."]
+    ["Two workloads, uniform random inputs", "The cutoff and grain campaigns cover smaller regions (ADRs 0064 to 0067); the extras add sorts.", "Inputs have no spatial structure. The smaller cutoff images fit in the cache, so the small-region thresholds mix the cost of entering a region with cache effects; no size measured reached break-even."]
   ]);
 
   var prim = UI.rows("campaign-v3-contrasts", { primary: "yes" });
@@ -198,9 +198,9 @@ window.page = function (UI) {
     $("#w-widths").appendChild(el("div", { class: "stat" }, [el("div", { class: "v", text: s[0] }), el("div", { class: "k", text: s[1] })]));
   });
   list($("#w-conclusion"), [
-    ["Too few runs, pseudo-replication", "30 runs per configuration, the run as the unit of analysis, percentile bootstrap over runs (ADRs 0037, 0047).", "Percentile intervals over 30 runs run slightly narrow at the 99.5% level; the plan fixed them before the data."],
+    ["Too few runs, pseudo-replication", "30 runs per configuration, the run as the unit of analysis, percentile bootstrap over runs (ADRs 0037, 0047).", "Percentile intervals over 30 runs run slightly narrow at the 99.5% level; the plan fixed them before the data. They cover runs of one build in one session, not builds or reboots."],
     ["Many comparisons", "Holm over the 10 primary contrasts fixed before the campaign, with Bonferroni 99.5% intervals (ADR 0038).", "Exploratory results use uncorrected 95% intervals and are labelled."],
-    ["Reading 'not rejected' as 'equal'", "Intervals reported for every contrast.", "The two non-rejections (Chrome's filter speedup, Firefox at k = 1) are bounded by those intervals (above), not proof of equality."],
+    ["Reading 'not rejected' as 'equal'", "Intervals reported for every contrast.", "The two non-rejections (Chrome's filter speedup, Firefox at k = 1) are bounded by those intervals (above), not proof of equality. A rejection can be small: Firefox at k = 4 is 0.97."],
     ["Test and analysis choices", "Mann-Whitney U with Cliff's delta agrees with the bootstrap on all 10 primary contrasts; the plan's three sensitivity checks keep all 10 decisions on measured/v3.", "Several pilot thresholds were set after seeing pilot data, and are reported as such. On the earlier build one RQ1 decision was not robust to the centre of a configuration (ADR 0077)."],
     ["A replication whose first results were known", "The rules for measured/v3 (which build is reported, the degraded core, the gate) were fixed before any v3 run, and read counts of runs, never a result (ADR 0084).", "Not a blind experiment. The ten decisions are the same on both builds; Firefox's RQ2 values moved between builds by more than the smallest effects rejected (ADR 0078)."],
     ["Baselines from another campaign", "The SIMD builds are compared with the main campaign's filter; the E-core gain with the main campaign's N = 8.", "Those comparisons cross campaigns of the same build."]

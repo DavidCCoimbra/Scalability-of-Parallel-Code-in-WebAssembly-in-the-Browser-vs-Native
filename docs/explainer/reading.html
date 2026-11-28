@@ -229,7 +229,7 @@ reject contrast i  if  adjusted(i) ≤ 0.05</div>
       <ol class="eqs" id="k-steps"></ol>
     </div>
     <p class="src" data-src="campaign-v3-karp-flatt"></p>
-    <aside class="callout why"><p class="callout-title">Why</p><p><b>Why compute it, if the filter has no serial part?</b> A serial part is the standard first suspect, and the number shows that it is the wrong one: the timed region of the filter has no serial part, and in weak scaling T(N) does not stay flat either. So e here is a cost of running in parallel (shared memory bandwidth natively, a fixed overhead per iteration in the browsers, neither measured directly), not a serial fraction of the code (<a href="rq1.html#forkjoin">Fork-join in the results</a>).</p></aside>
+    <aside class="callout why"><p class="callout-title">Why</p><p><b>Why compute it, if the filter has no serial part?</b> A serial part is the standard first suspect, and the number shows that it is the wrong one: the timed region of the filter has no serial part, and in weak scaling T(N) does not stay flat either. Natively e rises from 0.018 at N = 2 to 0.021 at N = 8, and an e that grows means an overhead that grows with the threads: here the wake of the workers at the start of each iteration and the cores competing for memory, not a serial fraction of the code (<a href="rq1.html#forkjoin">Fork-join in the results</a>).</p></aside>
     <details class="deeper"><summary>In depth: The code: the serial fraction</summary>
       <div data-code="analysis/scaling/karp_flatt.py|def serial_fraction(speedup|4" data-title="The serial fraction"></div>
     </details>

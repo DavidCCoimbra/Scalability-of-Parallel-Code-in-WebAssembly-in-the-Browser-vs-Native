@@ -74,7 +74,7 @@
       <li><b>packed</b>: the shared table without padding, eight 8-byte counters per 64-byte cache line, so different counters share a line (<span data-term="false-sharing">false sharing</span>). If Chrome's advantage at k = 256 disappears here, it depends on the padding.</li>
     </ul>
     <div data-code="bench/src/workloads/histogram/extras/private.rs|let own =|3" data-title="Private atomics: each worker adds to its own table"></div>
-    <p><b>Answer 1: it is partly the instruction.</b> Private atomics, with nothing shared, scale as the local histogram does, but still cost Chrome 1.83 to 1.85 times native at k = 1 and 1.08 to 1.09 at k = 256, at every N, N = 1 included. Firefox matches native. So of Chrome's 2.06 at k = 1 with sharing in this campaign, about 1.85 is already there with nothing shared. This campaign has times only, so it cannot say what that excess is. It has the shape that the native probe found for the compare-and-swap sequence (slow at k = 1, close to the locked add at k = 256), and the probe is what shows the cause (<a href="rq2.html#probe">A probe that changes only the add</a>).</p>
+    <p><b>Answer 1: it is mostly the instruction.</b> Private atomics, with nothing shared, scale as the local histogram does, but still take Chrome 1.83 to 1.85 times the native time at k = 1 and 1.08 to 1.09 at k = 256, at every N, N = 1 included: the code penalty without contention. Firefox matches native. This campaign has times only, so it cannot say what that excess is. It has the shape that the native probe found for the compare-and-swap sequence (slow at k = 1, close to the locked add at k = 256), and the probe is what shows the cause (<a href="rq2.html#probe">A probe that changes only the add</a>).</p>
     <p><b>Answer 2: yes, it depends on the padding.</b> Packed counters at k = 256 slow the atomic histogram by 1.18 times natively, 1.25 in Firefox and <b>3.45 in Chrome</b>. Chrome's advantage under spread contention needs every counter on its own line.</p>
     <div class="controls-row"><span class="muted">k:</span><span id="w-k"></span></div>
     <div id="w-table"></div>
@@ -103,7 +103,7 @@
     <details class="deeper"><summary>In depth: the faster the code, the worse it scales</summary>
       <ul>
         <li>The efficiency at N = 8 rises to 0.97 to 0.98 without SIMD and falls to 0.72 with AVX2. Across the three builds and the three environments, the faster one thread goes through memory, the less eight threads gain (<a href="explains.html#q1">question 1</a> has the chart).</li>
-        <li>The excess time T<sub>8</sub> - T<sub>1</sub>/8 grows natively with the speed of the code (207, 424 and 748 µs for scalar, baseline and AVX2), as it does when cores share memory bandwidth. In the browsers it changes little (Chrome 569 and 515, Firefox 317 and 349 µs), which is consistent with a fixed overhead per iteration, of which the fork-join is about a fifth.</li>
+        <li>The excess time T<sub>8</sub> - T<sub>1</sub>/8 grows natively with the speed of the code (207, 424 and 748 µs for scalar, baseline and AVX2), as it does when cores compete for memory. In the browsers it changes little (Chrome 569 and 515, Firefox 317 and 349 µs), and much of it is the wake of the workers at the start of each measured iteration (405 µs in Chrome, 220 in Firefox, <a href="rq1.html#forkjoin">Fork-join in the results</a>).</li>
       </ul>
     </details>
 
@@ -124,13 +124,13 @@
     <div class="controls-row"><span class="muted">Workload:</span><span id="w-wl"></span><span class="muted">Show:</span><span id="w-what"></span></div>
     <div class="card"><div id="w-cut"></div></div>
     <p class="src" data-src="cutoff-table"></p>
-    <p>The speedup never falls below 1: at these sizes threads never make the work slower. But the <span data-term="efficiency">efficiency</span> falls fast as the work shrinks, and faster in the browsers, because their fixed cost of starting and joining the threads (<a href="rq1.html#forkjoin">fork-join</a>) is larger.</p>
+    <p>The speedup never falls below 1: at these sizes threads never make the work slower. But the <span data-term="efficiency">efficiency</span> falls fast as the work shrinks, and faster in the browsers, because entering a region costs them more (<a href="rq1.html#forkjoin">fork-join</a>).</p>
     <aside class="callout why"><p class="callout-title">Why</p><p><b>Why efficiency 0.5 as the limit?</b> Some limit is needed to turn a curve into one number, and at efficiency 0.5 (8 threads doing the work of 4) the overhead takes as much as it leaves. The study reads where each curve crosses it, and reports the work per call at that point:</p></aside>
     <div id="w-est"></div>
     <p class="src" data-src="cutoff-estimates"></p>
-    <p>For the filter that is 125 µs of one-thread work natively, 396 in Chrome and 459 in Firefox: <b>the browsers need 3 to 4 times the native work</b> to keep an efficiency of 0.5. With the 325 and 362 µs of the local histogram, that gives the "0.3 to 0.5 ms" of the advice. In Firefox it is about the cost of 8 fork-joins (8 × 60 µs); natively it is 1.4 times that (8 × 10.8 µs). The fork-join of the browsers here is the median of this campaign; Firefox's 20 µs clock makes it coarse.</p>
+    <p>For the filter that is 125 µs of one-thread work natively, 396 in Chrome and 459 in Firefox: <b>the browsers need 3 to 4 times the native work</b> to keep an efficiency of 0.5. With the 325 and 362 µs of the local histogram, that gives the "0.3 to 0.5 ms" of the advice. Two cautions. The regions here run back to back, so the workers stay awake: these thresholds are not caused by the cold wake that each measured iteration of the main campaign pays. And the smaller images also fit in the cache, so the thresholds mix the cost of entering a region with cache effects.</p>
     <h3 id="forkjoin-share">The fork-join next to the work</h3>
-    <p>Whether the fork-join matters depends on how much work lies between the fork and the join. Pick an environment, an image size and a thread count to see the fixed cost next to the work of the filter:</p>
+    <p>Whether entering a region matters depends on how much work it holds. Pick an environment, an image size and a thread count to see the fixed cost next to the work of the filter. On 8192² the cost shown is the cold entry, because each measured iteration wakes sleeping workers; on 512² it is the warm entry, because those regions run back to back:</p>
     <div class="card">
       <div class="controls" id="fj-controls"></div>
       <svg id="fj-svg" viewBox="0 0 640 260" role="img" aria-label="One parallel region: fork-join cost and work per thread"></svg>
@@ -138,14 +138,14 @@
       <p class="note muted" id="fj-note" style="font-size:var(--fs-sm)"></p>
     </div>
     <p class="src" data-src="campaign-v3-scaling, cutoff-table"></p>
-    <p>On the 8192 x 8192 image one pass takes milliseconds, so even Chrome's 110 µs is a few percent. On a 512 x 512 image, with 256 times less work, the same fork-join is a large part of the region, and Chrome's speedup at 8 threads falls well below the native one.</p>
-    <aside class="callout why"><p class="callout-title">Why</p><p><b>Why does the main campaign use such a large image?</b> So that "do browser threads scale?" is answered for the work, not for the fork-join. A small image would measure mostly the fork-join and say "the browser scales badly", when the fact is "the fork-join of the browser is expensive". Both facts are reported: the scaling in <a href="rq1.html">RQ1: scaling</a>, the cost of small regions here.</p></aside>
+    <p>On the 8192 x 8192 image one pass takes milliseconds, so even Chrome's cold entry of 405 µs is about a tenth of it. On a 512 x 512 image, with 256 times less work, even the warm entry is a large part of the region, and Chrome's speedup at 8 threads falls well below the native one.</p>
+    <aside class="callout why"><p class="callout-title">Why</p><p><b>Why does the main campaign use such a large image?</b> So that "do browser threads scale?" is answered for the work, not for the entry of the region. A small image would measure mostly that entry and say "the browser scales badly", when the fact is "entering a region costs the browser more". Both facts are reported: the scaling in <a href="rq1.html">RQ1: scaling</a>, the cost of small regions here.</p></aside>
 
     <h2 id="rule">The 100:1 rule</h2>
-    <p>A rule of thumb of the course: a parallel region should do at least 100 times the work that its fork-join costs, so that the overhead stays under 1%. It is a second, stricter limit than efficiency 0.5. With the fork-join that this campaign measured (300 runs per environment), applied to the full 8192 x 8192 image at N = 8:</p>
+    <p>A rule of thumb of the course: a parallel region should do at least 100 times the work that its fork-join costs, so that the overhead stays under 1%. It is a second, stricter limit than efficiency 0.5. This campaign measured the fork-join with the <code>broadcast</code> probe (an empty closure on every thread, 300 runs per environment); the empty <code>par_iter</code> that the paper quotes is cheaper. Applied to the full 8192 x 8192 image at N = 8:</p>
     <div id="w-rule"></div>
     <p class="src" data-src="cutoff-model, cutoff-table"></p>
-    <p>Only native keeps the fork-join under 1% of the time at 8192² (0.33%; Firefox 1.4%, Chrome 2.7%). To reach 1%, the browsers need <b>6 to 10 times more work per region than native</b> (last column), because their fork-join costs that many times more.</p>
+    <p>With this probe only native keeps the fork-join under 1% of the time at 8192² (0.33%; Firefox 1.4%, Chrome 2.7%). To reach 1%, the browsers need <b>6 to 10 times more work per region than native</b> (last column), because their fork-join costs that many times more.</p>
     <p class="def"><b>Two limits, two numbers.</b> "3 to 4 times the work" and "6 to 10 times the work" measure the same thing, the more expensive fork-join of the browsers, against two limits. Efficiency 0.5 is a loose one (lose half); the 100:1 rule is a strict one (lose 1%). The handicap of the browser is larger against the strict limit because its fork-join is a larger share of a smaller budget. Both say: in the browser, make the regions larger.</p>
 
     <h2 id="grain">How small a task may be: the grain sweep</h2>
@@ -168,9 +168,9 @@
 
     <h2 id="advice">What this means for a developer</h2>
     <div class="grid two">
-      <div class="card"><h3>Make parallel regions coarse</h3><p>With 8 threads in the browser, start a parallel region only when it holds roughly <b>0.3 to 0.5 ms</b> of one-thread work. Below that, starting and joining the threads takes more than half of what they could give. Natively about <b>0.12 to 0.19 ms</b> is enough.</p></div>
+      <div class="card"><h3>Make parallel regions coarse</h3><p>With 8 threads in the browser, start a parallel region only when it holds roughly <b>0.3 to 0.5 ms</b> of one-thread work. Below that, efficiency falls under 0.5. Natively about <b>0.12 to 0.19 ms</b> is enough. Tens of milliseconds per region give the browsers the native scaling.</p></div>
       <div class="card"><h3>Let Rayon pick the task size</h3><p>Inside a region, the best task size is the same in all three environments, and Rayon's own choice is within 3% of it. Tuning it by hand for the browser gains almost nothing.</p></div>
-      <div class="card"><h3>Avoid or spread synchronization</h3><p>Shared atomic counters that every thread adds to cost Chrome up to 2.3 times what they cost natively (<a href="rq2.html">RQ2</a>). Give each thread its own counters and merge at the end, or spread the sharing over many padded counters.</p></div>
+      <div class="card"><h3>Avoid or spread synchronization</h3><p>Shared atomic counters that every thread adds to cost Chrome up to 2.26 times as much as natively, most of it present with one thread (<a href="rq2.html">RQ2</a>). Give each thread its own counters and merge at the end, or spread the sharing over many padded counters.</p></div>
       <div class="card"><h3>Measure in the browser</h3><p>One source does not give one instruction stream: the engine compiles your atomics in its own way, and that is part of the cost (<a href="rq2.html#code">The machine code of one add</a>).</p></div>
     </div>
     <p>The next sections show where each number above comes from: the size of a whole parallel region (the cutoff campaign), a rule of thumb of the course, and the size of each task inside a region (the grain sweep).</p>
@@ -469,10 +469,12 @@ window.page = function (UI) {
   (function () {
   var el = UI.el, $ = UI.$, D = UI.D, fmt = UI.fmt;
   var ENVS = [["native", "Native"], ["chrome", "Chrome"], ["firefox", "Firefox"]];
-  var FJ = D.forkJoin || [];
-  function fj(env, n, probe) {
-    var r = FJ.filter(function (x) { return x.environment === env && x.threads === n && x.probe === (probe || "broadcast"); })[0];
-    return r ? r.median_us : null;
+  // A measured iteration of the 8192² image wakes sleeping workers (cold); the small regions run back to back (warm).
+  function fj(env, n, size) {
+    var r = size === "large"
+      ? UI.row("campaign-v3-fork-join", { environment: env, threads: n, workload: "filter", probe: "par-iter", phase: "cold" })
+      : UI.row("campaign-v3-fork-join", { environment: env, threads: n, workload: "all", probe: "par-iter", phase: "warm" });
+    return r ? r.median_of_run_medians_us : null;
   }
 
   // --- fork-join widget --------------------------------------------------------------------
@@ -501,7 +503,7 @@ window.page = function (UI) {
   buildN();
 
   function draw() {
-    var svg = $("#fj-svg"), t = times(state.env, state.size, state.n), f = fj(state.env, state.n, "broadcast") || 0;
+    var svg = $("#fj-svg"), t = times(state.env, state.size, state.n), f = fj(state.env, state.n, state.size) || 0;
     if (!t) { svg.innerHTML = ""; return; }
     var n = state.n, ideal = t.t1 / n, W = 640, left = 70, right = 20, top = 22, lane = Math.min(24, 180 / n);
     var scale = (W - left - right) / Math.max(t.tn, ideal + f);
@@ -515,16 +517,16 @@ window.page = function (UI) {
     var xEnd = left + t.tn * scale, yb = top + n * lane;
     s += '<line class="fj-end" x1="' + xEnd + '" y1="' + (top - 8) + '" x2="' + xEnd + '" y2="' + (yb + 6) + '"/>';
     s += '<text x="' + Math.min(xEnd, W - 180) + '" y="' + (yb + 22) + '">measured T_N = ' + fmt(t.tn) + ' µs</text>';
-    s += '<rect class="fj-fork" x="' + left + '" y="' + (yb + 34) + '" width="12" height="10"/><text class="muted" x="' + (left + 18) + '" y="' + (yb + 43) + '">empty fork-join (calibration)</text>';
+    s += '<rect class="fj-fork" x="' + left + '" y="' + (yb + 34) + '" width="12" height="10"/><text class="muted" x="' + (left + 18) + '" y="' + (yb + 43) + '">' + (state.size === "large" ? "cold entry (wake)" : "warm entry") + '</text>';
     s += '<rect class="fj-work" x="' + (left + 210) + '" y="' + (yb + 34) + '" width="12" height="10"/><text class="muted" x="' + (left + 228) + '" y="' + (yb + 43) + '">ideal share of the work, T1 / N</text>';
     svg.setAttribute("viewBox", "0 0 " + W + " " + (yb + 56));
     svg.innerHTML = s;
     var st = $("#fj-stats"); st.innerHTML = "";
-    [[fmt(t.t1) + " µs", "T1, one thread"], [fmt(t.tn) + " µs", "T_N measured, N = " + n], [fmt(t.speedup, 2), "speedup T1 / T_N"], [fmt(f) + " µs", "one empty fork-join at N = " + n], [n > 1 ? fmt(100 * f / t.tn, 1) + " %" : "–", "fork-join / T_N"]].forEach(function (x) {
+    [[fmt(t.t1) + " µs", "T1, one thread"], [fmt(t.tn) + " µs", "T_N measured, N = " + n], [fmt(t.speedup, 2), "speedup T1 / T_N"], [fmt(f) + " µs", (state.size === "large" ? "cold entry" : "warm entry") + " at N = " + n], [n > 1 ? fmt(100 * f / t.tn, 1) + " %" : "–", "fork-join / T_N"]].forEach(function (x) {
       st.appendChild(el("div", { class: "stat" }, [el("div", { class: "v", text: x[0] }), el("div", { class: "k", text: x[1] })]));
     });
-    $("#fj-note").textContent = "The dashed line is the measured iteration time. The gap between the end of the bars and the line is everything that is neither ideal work nor an empty fork-join: imbalance, memory bandwidth, the browser's own overhead per iteration. " +
-      (state.size === "small" ? "On 512² the fork-join is a large part of a ~" + fmt(t.tn) + " µs region." : "On 8192² the fork-join is a small part of a ~" + fmt(t.tn / 1000, 1) + " ms region.");
+    $("#fj-note").textContent = "The dashed line is the measured iteration time. The gap between the end of the bars and the line is everything that is neither ideal work nor the entry of the region: imbalance, cores competing for memory, the browser's own overhead per iteration. " +
+      (state.size === "small" ? "The 512² regions run back to back, so they pay the warm entry; they also fit in the cache." : "Each 8192² iteration starts by waking sleeping workers, so it pays the cold entry, a few percent of a ~" + fmt(t.tn / 1000, 1) + " ms region.");
   }
   draw();
   })();

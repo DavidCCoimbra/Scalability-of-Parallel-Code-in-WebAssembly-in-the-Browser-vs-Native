@@ -84,14 +84,14 @@
     <div style="overflow-x:auto"><table class="board">
       <thead><tr><th>#</th><th>What was seen</th><th>The guess</th><th>Tested by</th><th>Outcome</th></tr></thead>
       <tbody>
-        <tr><td>1</td><td>The filter's efficiency stops at 0.87 with 8 threads</td><td>Eight threads run into the memory they share, not into the cores</td><td>counters, SIMD builds, cutoff</td><td><a href="#q1"><span class="chip part">supported, for about half</span></a></td></tr>
+        <tr><td>1</td><td>The filter's efficiency stops at 0.87 with 8 threads</td><td>Eight threads compete for the memory they share, and each measured iteration wakes the workers</td><td>counters, the wake, SIMD builds, cutoff</td><td><a href="#q1"><span class="chip part">supported</span></a></td></tr>
         <tr><td>2</td><td>The filter scales better in Firefox, where it is slower</td><td>A slower loop asks less of the shared memory</td><td>the same three, read together</td><td><a href="#q2"><span class="chip part">supported</span></a></td></tr>
         <tr><td>3</td><td>With one thread the filter takes 1.17 (Chrome) and 1.36 (Firefox) times the native time</td><td>The engines' machine code is longer or slower</td><td>counters, engine code</td><td><a href="#q3"><span class="chip ok">answered, as far as counters go</span></a></td></tr>
         <tr><td>4</td><td>The local histogram's efficiency dips at 6 and 7 threads</td><td>Rayon splits work in powers of two, which loads 6 or 7 threads unevenly</td><td>fixed grains at N = 6, 7, 8</td><td><a href="#q4"><span class="chip no">not supported, open</span></a></td></tr>
-        <tr><td>5</td><td>The local histogram's speedup passes 8 in Firefox</td><td>One thread pays for cache misses that eight threads do not</td><td>counters</td><td><a href="#q5"><span class="chip part">supported</span></a></td></tr>
+        <tr><td>5</td><td>The local histogram's speedup passes 8 in Firefox</td><td>One thread pays for cache misses that eight threads do not</td><td>counters</td><td><a href="#q5"><span class="chip part">consistent, not explained</span></a></td></tr>
         <tr><td>6</td><td>With one thread, Chrome's atomic histogram depends on k; nobody else's does</td><td>V8's optimizing compiler adds with a read and a compare-and-swap</td><td>tier campaign, native probe, engine code</td><td><a href="#q67"><span class="chip ok">answered</span></a></td></tr>
-        <tr><td>7</td><td>At k = 256 with 8 threads, Chrome's atomic histogram is twice as fast as native's</td><td>The same sequence changes how eight cores contend for 256 lines</td><td>tier campaign, native probe</td><td><a href="#q67"><span class="chip part">direction reproduced</span></a> <span class="chip part">mechanism open</span></td></tr>
-        <tr><td>8</td><td>Firefox's RQ2 number is under 1 at k = 16 and 256</td><td>It comes from the denominator: its local histogram scales more</td><td>the two factors of the ratio</td><td><a href="#q8"><span class="chip ok">follows from 5</span></a></td></tr>
+        <tr><td>7</td><td>At k = 256 with 8 threads, Chrome's atomic histogram is twice as fast as native's</td><td>The same sequence changes how eight cores contend for 256 lines</td><td>tier campaign, native probe</td><td><a href="#q67"><span class="chip part">direction reproduced</span></a> <span class="chip part">mechanism not established</span></td></tr>
+        <tr><td>8</td><td>Firefox's RQ2 number is under 1 at k = 16 and 256</td><td>It comes from the denominator: its local histogram is slower than native</td><td>the two factors of the ratio, the time sharing adds</td><td><a href="#q8"><span class="chip ok">answered</span></a></td></tr>
         <tr><td>9</td><td>The atomic cells at k = 1 are noisy: runs fall on several time levels</td><td>The levels are states of contention that differ from run to run</td><td>counters per run</td><td><a href="#q9"><span class="chip part">supported</span></a></td></tr>
       </tbody></table></div>
     <p class="src" data-files="docs/adr/0088-what-explains-the-results.md, docs/adr/0089-tier-and-atomic-increment-results.md, docs/adr/0090-counters-of-the-loop-alone.md, docs/adr/0091-what-explains-the-scaling.md"></p>
@@ -107,10 +107,7 @@
     <div class="controls-row"><span class="muted">Workload:</span><span id="w-q3-wl"></span></div>
     <div id="w-q3"></div>
     <p class="src" data-src="perf-loop-v3-counters"></p>
-    <p>Both engines run about a third more instructions per pixel than native code on the filter. Chrome gets
-      through them at a higher rate (more instructions per cycle) and ends about 1.16 times the native cycles.
-      Firefox runs them at the native rate or below, and ends about 1.36 times. Those two ratios are the time ratios
-      of the main campaign: the counters and the clock tell the same story.</p>
+    <p>Both engines run about a third more instructions per pixel than native code on the filter (5.52 and 5.41 against 4.10). Chrome executes them faster, 1.24 cycles per pixel against 1.07 natively, so 1.16 times the native time. Firefox executes them more slowly, 1.45 cycles per pixel, 1.36 times. Those two ratios are the time ratios of the main campaign: the counters and the clock agree.</p>
     <details class="deeper"><summary>In depth: the listings, and how the loop alone was counted</summary>
       <p>The listings agree with the counters. The filter loops in <code>data/probes/engine-code</code> handle 16
         pixels in 65 instructions natively, 87 in Chrome and 85 in Firefox: 4.06, 5.44 and 5.31 per pixel, against
@@ -153,10 +150,7 @@
       8-thread value divided by the 1-thread value, so 1.00 means "unchanged":</p>
     <div id="w-q1"></div>
     <p class="src" data-src="perf-loop-v3-rises"></p>
-    <p>But look at the size. Natively the cycles rise by 8.5%, and an efficiency of 0.87 means 15% is lost. So the
-      cores' own slower work explains <b>about half</b> of the loss. The other half is time in which a core is not
-      running the loop at all, which a cycle counter does not see: it fits the cost of handing out and collecting
-      the tasks, and was not measured here. That is why the outcome says "supported, for about half".</p>
+    <p>Now the size. Natively the cycles rise by 8.5%, about 240 µs per iteration, while the time lost to the ideal (T<sub>8</sub> - T<sub>1</sub>/8) is 424 µs. The rest is time in which a core does not run the loop, which a cycle counter does not see. Most of it is the wake: between two measured iterations the workers fall asleep, and waking 8 of them takes 195 µs natively (<a href="rq1.html#forkjoin">Fork-join in the results</a>). The two together roughly account for the loss: 240 plus 195 against 424 natively, 123 plus 220 against 349 in Firefox, 162 plus 405 against 515 in Chrome. The rise in cycles is consistent with the cores competing for memory; the counters do not show that memory is the limit.</p>
     <p>Two other measurements point the same way. First, three builds of the same filter that differ only in how
       fast one thread goes through memory (<a href="extras.html#simd">SIMD builds</a>): among the native builds and Firefox, the faster one thread reads, the less eight threads gain. Chrome is the exception: it reads more slowly than native and ends at the native efficiency.</p>
     <div class="card"><div id="w-q1-simd"></div></div>
@@ -165,27 +159,19 @@
       its efficiency at 8 threads than the 8192 x 8192 one (128 MB):</p>
     <div id="w-q1-cut"></div>
     <p class="src" data-src="cutoff-4096-v3-scaling, cutoff-8192-v3-scaling"></p>
-    <p>Natively this agrees. In the browsers it does not show: their efficiency is <i>lower</i> on the smaller image, not higher (on small images the fixed cost of a parallel region also weighs in, see <a href="extras.html#cutoff">Exploratory campaigns</a>). So the cutoff supports the reading natively and is not clear for the browsers.</p>
+    <p>Natively this agrees. In the browsers it does not show: their efficiency is <i>lower</i> on the smaller image, not higher. On smaller images the cost of entering a region weighs more, and the images also fit in the cache, so the cutoff mixes the two effects (<a href="extras.html#cutoff">The cutoff campaign</a>). It supports the reading natively and is not clear for the browsers.</p>
 
     <h2 id="q2">Question 2: why Firefox scales better</h2>
-    <p>This is the one RQ1 contrast that came out different from native: Firefox's filter speedup at 8 threads is
-      5.5% higher. It would be tempting to write "Firefox runs threads better". The data says something less
-      flattering and more interesting.</p>
+    <p>This is the one RQ1 contrast that differs from native: Firefox's filter speedup at 8 threads is 1.055 times the native one. The advantage is smaller by other measures: 1.04 when both speedups are taken against sequential code, and 1.037 with the mean instead of the median of a run's iterations, because Firefox's last measured iteration is often slow. It would be tempting to write "Firefox runs threads better". The data says otherwise.</p>
     <aside class="callout why"><p class="callout-title">Why</p><p><b>What is the trap here?</b> Speedup is T<sub>1</sub> / T<sub>8</sub>. You can raise it by
       making T<sub>8</sub> smaller, or by making T<sub>1</sub> <i>bigger</i>. An environment with a slow single thread
       gets a better speedup for free. A report that says "Firefox scales best" without the seconds praises the slowest environment for being slow.</p></aside>
-    <p>Firefox's loop is the slowest of the three per thread (question 3). A slower loop asks for less memory per
-      second, so eight of them run into the shared memory less (question 1). The counters agree: from 1 to 8
-      threads Firefox's cycles per pixel rise less than native's, and so do its cache misses (the table above). In the SIMD chart Firefox sits where its one-thread speed puts it, on the same curve as the native builds; Chrome sits below that curve.</p>
+    <p>Firefox's loop is the slowest of the three per thread (question 3). A slower loop asks for less memory per second, so eight of them compete less for the shared memory (question 1). The counters agree: from 1 to 8 threads Firefox's cycles per pixel rise least (3.2%, against 8.5% natively), and so do its cache misses (the table above). In the SIMD chart Firefox sits where its one-thread speed puts it, on the same curve as the native builds; Chrome sits below that curve.</p>
     <p>And there is one test that changes the speed inside a single engine. With the slower baseline compiler, the
       filter is slower per thread and scales slightly better, in <i>both</i> browsers:</p>
     <div id="w-q2"></div>
     <p class="src" data-src="tier-v3-arms"></p>
-    <p>So Firefox does not scale better because of how it runs threads. In seconds it stays the slowest at every
-      thread count. Chrome is the case this does not close: its cycles rise less than native's and yet its
-      efficiency is the native one, so by the same accounting Chrome loses more <i>outside</i> the loop, which fits
-      the larger cost of its parallel region (<a href="rq1.html#forkjoin">Fork-join in the results</a>) and was not
-      measured here.</p>
+    <p>So Firefox does not scale better because of how it runs threads. In seconds it stays the slowest at every thread count. Chrome matches the native efficiency for another reason: its loop scales better than native (cycles rise 4.9%), while its wake costs about twice as much (405 µs against 195), and the two offset each other.</p>
 
     <h2 id="q5">Question 5: a speedup above 8</h2>
     <p>Eight threads cannot do more than eight times the work of one. Yet Firefox's local histogram reaches a
@@ -193,10 +179,7 @@
       one-thread run must be paying for something the eight-thread run does not.</p>
     <div id="w-q5"></div>
     <p class="src" data-src="perf-loop-v3-rises"></p>
-    <p>In Firefox a pixel costs <i>fewer</i> cycles with eight threads than with one (5% fewer at k = 256, which is
-      the size of the excess over 8), and its cache misses per pixel fall by a quarter, where native's and Chrome's
-      fall by a twentieth. The prediction held: the one-thread run pays for cache misses that the eight-thread run
-      does not. What SpiderMonkey's one-thread loop does to miss more is not known.</p>
+    <p>In Firefox a pixel costs <i>fewer</i> cycles with eight threads than with one (5% fewer at k = 256, the size of the excess over 8), and its cache misses per pixel fall by a quarter, where native's and Chrome's fall by a twentieth. The counters agree with the guess: the one-thread run misses the cache more than the eight-thread run. But what SpiderMonkey's one-thread loop does to miss more is not known, so the paper reports the efficiency above 1 as not explained.</p>
     <p>It is not a slow pool of one thread either: the speedup is above 8 against plain sequential code too
       (<a href="#baseline">below</a>).</p>
 
@@ -218,17 +201,10 @@
       baseline got worse.</p>
 
     <h2 id="q67">Questions 6 and 7: Chrome's atomic add</h2>
-    <p>These two are the heart of RQ2 and have a page of their own: <a href="rq2.html#code">RQ2: synchronization</a>. In short: V8's optimizing compiler adds to a shared counter with a read and a compare-and-swap
-      that retries; a native program changed to add the same way comes within 3% of Chrome's one-thread times, slower on one counter (<a href="rq2.html#probe">question 6, answered</a>). On 256 counters with eight threads it is faster than the native add, as Chrome is, but 14% from Chrome's time (<a href="rq2.html#k256">question 7, answered for the direction</a>). Why the same sequence wins on 256 counters is a proposed mechanism, not a tested one.</p>
+    <p>These two are the core of RQ2 and are on <a href="rq2.html#code">RQ2: synchronization</a>. In short: V8's optimizing compiler adds to a shared counter with a read and a compare-and-swap that retries; with V8's baseline compiler Chrome's one-thread effect at k = 1 falls from 1.89 to 1.11, and a native program changed to add the same way comes within 3% of Chrome's one-thread times (<a href="rq2.html#probe">question 6, answered</a>). On 256 counters with eight threads that program is faster than the native add, as Chrome is (<a href="rq2.html#k256">question 7, answered for the direction</a>). Why Chrome wins on 256 counters is not established: V8's baseline compiler, with a single <code>lock xadd</code>, also beats native there (270 against 414 ms), so a plain load that overlaps other increments and a slower loop that asks for lines less often explain it equally well.</p>
 
     <h2 id="q8">Question 8: Firefox below 1</h2>
-    <p>Firefox's RQ2 number is 0.83 at k = 16 and 0.80 at k = 256: it seems to pay less than native for sharing.
-      But the number is a ratio of two times, and it can fall because the top got smaller or because the bottom got
-      bigger. Firefox's atomic times are the native ones, within a few percent. What moves is the other factor: its
-      local histogram is slower than native's with one thread and scales past 8 (question 5), which is the
-      denominator of the comparison. The table with both factors is on
-      <a href="rq2.html#answer">The answer to RQ2</a>. So this one needs no test of its own: it follows from
-      question 5.</p>
+    <p>Firefox's RQ2 effect is 0.83 at k = 16 and 0.80 at k = 256, and already 0.79 with one thread: it seems to pay less than native for sharing. But the effect is a ratio of two times, and it can fall because the top got smaller or because the bottom got bigger. Firefox's atomic times are the native ones. What moves is the other factor: its local histogram, the denominator, is 1.27 times slower than native at k = 16 and 256. Measured as the time sharing adds (atomic minus local), Firefox is within 5.5% of native at every k (<a href="rq2.html#firefox">Firefox: the answer is no</a>).</p>
 
     <h2 id="q9">Question 9: the noisy cells</h2>
     <p>Almost every cell of the study repeats within a percent. The atomic histogram at k = 1 with eight threads
@@ -269,14 +245,11 @@
       <li>Why SpiderMonkey's filter loop, which can now be read, gets fewer instructions per cycle than V8's.</li>
       <li>Why SpiderMonkey's local histogram misses the cache more with one thread.</li>
       <li>What Chrome loses outside the loop at eight threads.</li>
-      <li>The mechanism by which a read before the locked write contends less over 256 lines.</li>
+      <li>Why Chrome is faster than native on 256 counters: a plain load that overlaps other increments, or a loop that asks for lines less often.</li>
       <li>The dip at six and seven threads.</li>
       <li>What sets a run's state of contention at k = 1.</li>
     </ul>
-    <p class="takeaway"><strong>In summary.</strong> An explanation is only as good as the test it survived. Here,
-      Chrome's atomic penalty at k = 1 has a cause shown by changing one thing; its advantage at k = 256 is reproduced in direction only; the filter's scaling has a reading supported
-      by three measurements that agree; one guess failed its test and was dropped. And twice a ratio looked better
-      because its bottom got worse: always look at the seconds.</p>
+    <p class="takeaway"><strong>In summary.</strong> An explanation is only as good as the test it survived. Chrome's atomic penalty at k = 1 has a cause shown by changing one thing; its advantage at k = 256 is reproduced in direction, and its mechanism is not established. The filter's scaling has a reading supported by measurements that agree: the rise in cycles and the wake of the workers roughly account for the loss. One guess failed its test and was dropped. And twice a ratio looked better because its bottom got worse: always look at the seconds.</p>
 
     <footer class="pager" id="pager"></footer>
   </article>
