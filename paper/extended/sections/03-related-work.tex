@@ -38,9 +38,9 @@ measured atomic operations on several architectures and showed that on x86
 compare-and-swap, fetch-and-add and swap cost about the same, whatever their
 semantics, and that their cost under contention is that of moving the cache
 line. Our RQ2 design takes its mechanism from them (padded counters, so that
-what is measured is true sharing), and our finding qualifies their result:
-the instructions around the atomic operation, not its kind, decide the cost
-(Section~\ref{sec:why-rq2}).
+what is measured is true sharing), and our finding qualifies their result for
+this study: in Chrome the instruction sequence the engine emits for the add
+changes its cost (Section~\ref{sec:why-rq2}).
 
 \paragraph{Method.} Georges et al.~\cite{georges2007} showed that
 conclusions about managed runtimes change with the statistics used and

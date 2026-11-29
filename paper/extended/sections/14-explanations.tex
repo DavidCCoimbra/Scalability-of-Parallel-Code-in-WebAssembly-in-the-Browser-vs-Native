@@ -263,11 +263,7 @@ baseline 327, Firefox optimizing 393, native 414~ms) run in the opposite
 order to their one-thread times (412, 403, 384, 380 and 380~ms), so a
 faster increment is not faster there. V8's baseline compiler, a single
 \code{lock xadd} behind an alignment and a bounds check with no plain
-load, also beats native (270 against 414~ms). In the probe the
-exchange-and-add behind the same checks takes 349~ms with eight threads,
-while the checks alone (402~ms) and the exchange-and-add alone (437~ms)
-gain little or nothing; their one-thread times are all 380 to 382~ms, so
-the one-thread time alone does not order the probe's sequences. Nothing
+load, also beats native (270 against 414~ms). Nothing
 here varies the spacing by itself, which a test of the hypothesis would
 need. The prediction for the baseline arm, that it would lose the
 advantage, failed in part and is kept as such (question 7).
