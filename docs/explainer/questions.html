@@ -187,7 +187,7 @@
 
     <h2 id="related">What others measured</h2>
     <p>The table gives each source, what it measured and how this study differs. In short: others measured WASM on one thread, or threads without a native baseline, or atomics outside a browser. None put the same code, three environments, a thread sweep and synchronization as a factor in one controlled experiment.</p>
-    <details class="deeper" open><summary>In depth: The nine sources, one by one</summary>
+    <details class="deeper" open><summary>In depth: the sources, one by one</summary>
     <div class="scroll-x"><table class="t">
       <thead><tr><th>Source</th><th>What it measured</th><th>How this study differs</th></tr></thead>
       <tbody>
@@ -198,6 +198,10 @@
         <tr><td>Watt et al. 2019 (OOPSLA)</td><td>The WASM memory model: atomics are sequentially consistent</td><td>No measurements; it rules out memory order as the cause (<a href="atomics.html#order">why</a>)</td></tr>
         <tr><td>Sánchez-Artigas and Bohoyo-Bengoetxea 2025 (CCGrid)</td><td>WASM multithreading outside the browser, with allocator and atomics overheads</td><td>This study measures inside two browsers, against native, with synchronization as a factor</td></tr>
         <tr><td>Schweizer et al. 2015 (PACT)</td><td>Atomics on x86 cost about the same whatever their semantics, bound by cache-line transfers</td><td>The mechanism behind the RQ2 design and its <a href="rq2.html#readfirst">counters</a></td></tr>
+        <tr><td>David et al. 2013 (SOSP)</td><td>Synchronization across several many-core platforms: how it scales depends mostly on the hardware</td><td>This study holds the hardware fixed and varies the engine</td></tr>
+        <tr><td>Schwarz et al. 2017 (FC)</td><td>High-resolution timers in JavaScript as a tool for timing attacks, the reason browsers coarsened <code>performance.now()</code></td><td>Every timed sample here is sized to that coarse clock (<a href="protocol.html#thirty">30 runs, 10 iterations</a>)</td></tr>
+        <tr><td>Blumofe and Leiserson 1999 (JACM)</td><td>Scheduling by work stealing, the method Rayon uses</td><td>Cited for how idle threads take work, and why a late worker takes less of it</td></tr>
+        <tr><td>Yuan and Dukhan 2020 (TensorFlow blog)</td><td>TensorFlow.js ships a WASM backend with SIMD and threads</td><td>A shipped use of threaded WASM: the case this study's question serves</td></tr>
         <tr><td>Kyriakou and Tselikas 2022 (Electronics)</td><td>The closest study: Rust as WASM in Chromium at 93.5% of a native Node.js addon single-threaded, 67.9% multithreaded</td><td>One workload without synchronization, 1 against 24 threads, means only; this study adds a thread sweep, a second engine, synchronization and intervals</td></tr>
         <tr><td>Georges et al. 2007 (OOPSLA); Hoefler and Belli 2015 (SC)</td><td>How to measure managed runtimes and parallel systems rigorously</td><td>They shaped the run as the unit, the bootstrap intervals and the Holm correction</td></tr>
       </tbody>

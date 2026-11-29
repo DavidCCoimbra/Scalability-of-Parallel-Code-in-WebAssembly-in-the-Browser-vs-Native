@@ -168,8 +168,8 @@
       the first iterations, measure longer): that would alter the analysis after seeing data, which is exactly what
       the plan forbids. Or measure with the parameters as they are and <i>declare</i> the cell. The effect on the
       number that is actually analysed decides it: a run's value is the <span data-term="median">median</span> of
-      its ten iterations, and one or two slow ones out of ten do not move a median. Measured: 0.1%. So the campaign
-      went ahead, and the gate is recorded as <b>failed on one criterion in one cell, twice</b>. It was not turned
+      its ten iterations, and one or two slow ones out of ten do not move a median. Measured: 0.1%. The cell's first three iterations over its last three were 1.052 and 1.077 in the two gates, against a 5% limit, and the cell is the control of one RQ2 contrast, whose 99.5% interval runs from 0.957 to 1.067: a 0.1% move is far less than that interval's width. So the campaign
+      went ahead, as the plan had decided before the gate, and the gate is recorded as <b>failed on one criterion in one cell, twice</b>. It was not turned
       into a pass (ADR 0087).</p></aside>
     <p>The cell is Firefox, local histogram, k = 1, 8 threads: the control of one of the ten primary contrasts. The
       tier campaign later showed these slow early iterations come with Firefox's optimizing compiler (27 of 30 runs)

@@ -26,6 +26,7 @@
   .figure .bx.n { stroke: var(--native); }
   .figure .bx.b { stroke: var(--chrome); }
   .figure .ar { stroke: var(--muted); fill: none; marker-end: url(#ah); }
+  .figure .ar2 { stroke: var(--muted); fill: none; marker-end: url(#ah2); }
 </style>
 </head>
 <body data-page="protocol">
@@ -106,6 +107,45 @@
       <figcaption>The harness starts one program per run and waits. Native prints its CSV; the browser page posts it to the local server. Either way, the run ends as two files.</figcaption>
     </figure>
     <aside class="callout why"><p class="callout-title">Why</p><p><b>Why is nothing automated inside the browser?</b> Puppeteer, Playwright or the DevTools protocol can drive a browser from a script, which would make the harness simpler. They do it from inside the browser process: more threads, more messages and more timers in what is measured. So the harness only launches the browser with a URL and waits for the result file to appear (<a href="../adr/0006-harness-without-automation.md">ADR 0006</a>).</p></aside>
+
+    <h2 id="campaign">The campaign, end to end</h2>
+    <p>One run sits inside a campaign. The campaign fixes every configuration and its 30 runs, shuffles them into one order with a recorded seed, and refuses to start if the machine or a browser version is not what the spec says. Each run then starts fresh, warms up, measures, and sends its results; after the last run come the stored context, the validation and the analysis. The figure is the paper's Figure 2:</p>
+    <figure class="figure">
+      <svg viewBox="0 0 660 376" role="img" aria-label="The campaign: spec, seeded order and machine check; then one run (launch in a masked scope, fresh process or browser, input and threads with the wake timed, warm-up, ten measured iterations, results sent), with one iteration made of a timed wake and pass and an untimed checksum; then stored context, validation and analysis.">
+        <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--muted)"/></marker></defs>
+        <rect class="bx" x="10" y="10" width="200" height="50" rx="7"/><text class="lbl" x="110.0" y="32" text-anchor="middle">campaign spec</text><text class="sub" x="110.0" y="46" text-anchor="middle">every configuration x 30 runs</text>
+        <rect class="bx" x="230" y="10" width="200" height="50" rx="7"/><text class="lbl" x="330.0" y="32" text-anchor="middle">one shuffled order</text><text class="sub" x="330.0" y="46" text-anchor="middle">its seed recorded</text>
+        <rect class="bx" x="450" y="10" width="200" height="50" rx="7"/><text class="lbl" x="550.0" y="32" text-anchor="middle">machine and browsers checked</text><text class="sub" x="550.0" y="46" text-anchor="middle">else the campaign does not start</text>
+        <rect x="4" y="80" width="652" height="208" rx="10" fill="none" stroke="var(--faint)" stroke-dasharray="5 4"/>
+        <text class="sub" x="648" y="282" text-anchor="end">one run, the same in the three environments</text>
+        <rect class="bx" x="16" y="92" width="194" height="50" rx="7"/><text class="lbl" x="113.0" y="114" text-anchor="middle">launch in its own scope</text><text class="sub" x="113.0" y="128" text-anchor="middle">masked to the 8 P-cores</text>
+        <rect class="bx" x="230" y="92" width="200" height="50" rx="7"/><text class="lbl" x="330.0" y="114" text-anchor="middle">fresh process or browser</text><text class="sub" x="330.0" y="128" text-anchor="middle">fresh profile, config in the URL</text>
+        <rect class="bx" x="450" y="92" width="194" height="50" rx="7"/><text class="lbl" x="547.0" y="114" text-anchor="middle">input, N threads</text><text class="sub" x="547.0" y="128" text-anchor="middle">wake timed on empty loops</text>
+        <rect class="bx" x="16" y="162" width="194" height="50" rx="7"/><text class="lbl" x="113.0" y="184" text-anchor="middle">W warm-up iterations</text><text class="sub" x="113.0" y="198" text-anchor="middle">not analysed</text>
+        <rect class="bx n" x="230" y="162" width="200" height="50" rx="7"/><text class="lbl" x="330.0" y="184" text-anchor="middle">10 measured iterations</text><text class="sub" x="330.0" y="198" text-anchor="middle">run value: their median</text>
+        <rect class="bx" x="450" y="162" width="194" height="50" rx="7"/><text class="lbl" x="547.0" y="184" text-anchor="middle">results to the server</text><text class="sub" x="547.0" y="198" text-anchor="middle">COOP/COEP; native: to files</text>
+        <rect x="40" y="226" width="580" height="40" rx="6" fill="none" stroke="var(--edge)" stroke-dasharray="3 3"/>
+        <text class="sub" x="330" y="242" text-anchor="middle">one iteration: wake the sleeping workers and make one pass over the image (timed),</text>
+        <text class="sub" x="330" y="257" text-anchor="middle">then the checksum of the output on one thread (untimed), while the workers fall asleep</text>
+        <rect class="bx" x="10" y="306" width="200" height="60" rx="7"/><text class="lbl" x="110.0" y="326" text-anchor="middle">context stored</text><text class="sub" x="110.0" y="340" text-anchor="middle">host state, versions,</text><text class="sub" x="110.0" y="354" text-anchor="middle">build hashes, others' CPU</text>
+        <rect class="bx" x="230" y="306" width="200" height="60" rx="7"/><text class="lbl" x="330.0" y="326" text-anchor="middle">validation</text><text class="sub" x="330.0" y="340" text-anchor="middle">checksums equal, strict checks,</text><text class="sub" x="330.0" y="354" text-anchor="middle">others' CPU at most 0.25 s</text>
+        <rect class="bx" x="450" y="306" width="200" height="60" rx="7"/><text class="lbl" x="550.0" y="326" text-anchor="middle">analysis</text><text class="sub" x="550.0" y="340" text-anchor="middle">median per run, geometric</text><text class="sub" x="550.0" y="354" text-anchor="middle">mean of 30, bootstrap, Holm</text>
+        <path class="ar2" d="M210 35 H228"/>
+        <path class="ar2" d="M430 35 H448"/>
+        <path class="ar2" d="M550 60 V72 H113 V90"/>
+        <path class="ar2" d="M210 117 H228"/>
+        <path class="ar2" d="M430 117 H448"/>
+        <path class="ar2" d="M547 142 V152 H113 V160"/>
+        <path class="ar2" d="M210 187 H228"/>
+        <path class="ar2" d="M430 187 H448"/>
+        <path class="ar2" d="M330 212 V224"/>
+        <path class="ar2" d="M110 288 V304"/>
+        <path class="ar2" d="M210 336 H228"/>
+        <path class="ar2" d="M430 336 H448"/>
+      </svg>
+      <figcaption>The dashed box is one run. The analysis uses the measured iterations and, separately, the timed wakes. Because the checksum between two iterations lets the workers fall asleep, every timed pass starts with a cold wake: a design choice, explained in <a href="#calibration">Fork-join calibration</a>.</figcaption>
+    </figure>
+    <p class="src" data-files="harness/campaigns/campaign-v3.json, paper/final/paper.tex"></p>
 
     <h2 id="native">A native run</h2>
     <p>For a native run the harness starts the compiled program, <code>bench/target/release/native</code>, with the configuration as command-line flags (workload, image size, threads). The program prints its results as CSV to standard output. The harness captures that text and writes it to disk, next to a record of the context of the run.</p>
@@ -234,7 +274,9 @@
     <div id="fj-table"></div>
     <div id="fj-bars"></div>
     <p class="src" data-src="campaign-v3-fork-join"></p>
-    <p>At N = 8, waking the sleeping workers takes 195 µs natively, 405 in Chrome and 220 in Firefox: 6, 11 and 5% of a filter iteration. Back to back, with the workers awake, entering a region costs 5.4 µs natively against 25 in Chrome and 20 (one clock tick) in Firefox. Against a small parallel region these costs dominate, which <a href="extras.html#cutoff">the cutoff campaign</a> measures.</p>
+    <p>At N = 8, waking the sleeping workers takes 195 µs natively, 405 in Chrome and 220 in Firefox: 6, 11 and 5% of a filter iteration. With one thread there is nothing to wake (1.3 µs natively), and from N = 2 the native wake is nearly flat (177 to 195 µs). Back to back, with the workers awake, entering a region costs 5.4 µs natively against 25 in Chrome and about 20 in Firefox, which is one tick of Firefox's clock, so its warm entry is unresolved. Against a small parallel region these costs dominate, which <a href="extras.html#cutoff">the small-region campaign</a> measures.</p>
+    <aside class="callout why"><p class="callout-title">Why</p><p><b>Why let the workers fall asleep before every timed pass?</b> It is a design choice. The case the study targets is one parallel call per user action after the page has been idle, and that call wakes sleeping workers. Regions that run back to back would pay the warm entry instead. The choice matters: without the cold wake, Chrome's filter speedup at N = 8 would be about 5% above native's instead of 0.996 times it (<a href="explains.html#q1">question 1</a>). Idle C-states were left enabled, so a cold wake may include cores leaving a sleep state.</p></aside>
+    <p><b>How the workers sleep.</b> Natively an idle Rayon worker sleeps on a <span data-term="futex">futex</span>, the kernel's wait on a memory word. In WASM, rayon-core waits through the <code>wasm_sync</code> crate on the instruction <code>memory.atomic.wait32</code>, which the browser engine implements. That is a possible reason Chrome's wake costs about twice native's; it was not tested.</p>
     <details class="deeper"><summary>In depth: the step at N = 8, the clock ticks and the code</summary>
       <p>The warm values step up at N = 8, likely because the coordinating thread then shares the 8 cores with N workers. Below N = 8 the warm browser values are one or two ticks of their coarse clocks (<span data-term="performance-now">performance.now()</span> steps by 5 µs in Chrome and 20 µs in Firefox), so a 0 there means "under one tick", not zero cost.</p>
       <div data-code="bench/src/calibration.rs|pub fn calibrate_probes|12" data-title="The calibration inside every run"></div>

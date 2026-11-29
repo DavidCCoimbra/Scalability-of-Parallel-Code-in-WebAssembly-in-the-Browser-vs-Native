@@ -88,6 +88,7 @@
       </svg>
       <figcaption>The orange parts cost the same in both. Whether they matter depends on how much blue sits between them.</figcaption>
     </figure>
+    <p>Part of that cost is how an idle worker waits. Rayon lets a worker that finds no work spin for a moment, then sleep until it is woken. Natively it sleeps on a <span data-term="futex">futex</span>, and the kernel wakes it. In WASM, rayon-core waits through the <code>wasm_sync</code> crate on the instruction <code>memory.atomic.wait32</code>, the WASM form of <span data-term="atomics-wait-atomics-notify">Atomics.wait</span>, and the browser engine implements the sleep and the wake. So the same Rayon code wakes its workers through different machinery in each environment, and a wake after idle can cost more in a browser than natively. Whether it does, and why, is a question for the results pages, not a property of the concept.</p>
     <p>The study measures this cost in every run, with a parallel region that does nothing, and reports it per
       environment and thread count. <a href="protocol.html#calibration">The run protocol</a> says how it is
       measured, <a href="rq1.html#forkjoin">RQ1: scaling</a> has the values, and
