@@ -11,5 +11,5 @@ The memory configuration of the measuring machine, which the per-run host state 
 | Theoretical peak | 4200 MT/s x 8 bytes x 2 channels = 67.2 GB/s |
 
 Read by the author on the PC with `dmidecode -t memory` on 2026-11-29, after the `measured/v3`
-campaigns, with the firmware settings unchanged since them. The paper uses it to put the filter's
+campaigns. The paper uses it to put the filter's
 41 and 50 GB/s at N = 8 in context (61% and 74% of the peak).
