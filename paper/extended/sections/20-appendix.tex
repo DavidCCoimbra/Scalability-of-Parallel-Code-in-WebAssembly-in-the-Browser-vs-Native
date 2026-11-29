@@ -13,7 +13,7 @@ Campaign & Cells & Purpose \\
 \midrule
 campaign & Filter; atomic and local histograms at $k=1$, 4, 16, 256; $N=1$, 2, 4, 6, 7, 8; sequential references at $N=1$; three environments & RQ1 and RQ2 (primary); sequential references (descriptive) \\
 tier & Filter, both histograms at $k=1$ and 256; $N=1$, 8; each browser as shipped, optimizing only, baseline only; native & Which compiler is measured; the RQ2 cause \\
-perf & Atomic histogram at $k=1$ and 256, filter, local histogram at $k=256$; $N=1$, 8; hardware counters & Retries and line transfers per atomic add \\
+perf & Atomic histogram at $k=1$ and 256, filter, local histogram at $k=256$; $N=1$, 8; hardware counters & Retries and HITMs per atomic add \\
 perf-loop1, perf-loop8 & Filter, local histogram at $k=16$ and 256; $N=1$, 8; one and eight passes; 10 runs per cell & Counters of the loop alone \\
 simd-scalar, simd-avx2 & Filter; six thread counts; no SIMD in the three environments; AVX2 natively & What the scaling owes to memory throughput \\
 cutoff (five sizes) & Filter, local histogram at $k=256$; sides 512 to 8192; $N=1$, 2, 4, 8; repeated passes & Where parallelizing stops paying \\
@@ -37,7 +37,7 @@ in the repository's \code{docs/adr}) and the committed tables or data.}
 Section & Decision records & Tables and data \\
 \midrule
 \ref{sec:overview} Overview, builds & 0062, 0069, 0084, 0095 & \\
-\ref{sec:platform} Platform & 0001, 0002, 0025, 0028, 0035, 0040, 0042, 0083, 0085, 0094 & \code{data/checks/core-check}, campaign \code{sysinfo}, \code{campaign-v3-core-split} \\
+\ref{sec:platform} Platform & 0001, 0002, 0025, 0028, 0035, 0040, 0042, 0083, 0085, 0094 & \code{data/checks/core-check}, \code{data/checks/host-memory}, campaign \code{sysinfo}, \code{campaign-v3-core-split} \\
 \ref{sec:builds} Builds & 0004, 0009, 0017, 0062, 0076, 0086 & \code{data/sessions/v3/build} \\
 \ref{sec:workloads} Workloads & 0008, 0011 to 0014, 0026, 0049, 0052, 0075 & \code{data/earlier/pilot} (padding) \\
 \ref{sec:harness} Harness, gate & 0005, 0006, 0015, 0016, 0018 to 0023, 0027, 0029 to 0034, 0087 & \code{data/checks/gate-v3}, \code{gate2-v3} \\
