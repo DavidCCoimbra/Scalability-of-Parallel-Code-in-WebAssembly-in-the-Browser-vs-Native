@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reproduce the tables and figures - WASM threads vs native</title>
+<meta name="description" content="The chain from the raw runs of measured/v3 to the tables, figures and numbers of the paper, a check of the paper's main numbers against the tables they come from, and how this documentation gets its numbers.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("ppc.theme"));if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  .t td { vertical-align: top; }
+  .t td.ok { color: var(--native); font-weight: 600; }
+  .t td.check { white-space: nowrap; }
+</style>
+</head>
+<body data-page="reproduce">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="topbar">
+  <button class="icon-btn menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="Menu">Menu</button>
+  <a class="brand" href="index.html">WASM threads vs native <span>docs</span></a>
+  <div class="search" id="search" role="search">
+    <input type="search" placeholder="Search" aria-label="Search the documentation">
+    <kbd>/</kbd>
+    <div class="results" role="listbox"></div>
+  </div>
+  <div class="spacer"></div>
+  <a class="top-link" href="https://github.com/DavidCCoimbra/Scalability-of-Parallel-Code-in-WebAssembly-in-the-Browser-vs-Native">Repository</a>
+  <button class="icon-btn" id="theme-btn" title="Theme: auto, light, dark">Auto</button>
+</header>
+<div class="shell">
+  <nav class="sidebar" id="nav" aria-label="Documentation">
+    <noscript><ol><li><a href="index.html">Introduction</a></li><li><a href="rq1.html">RQ1: scaling</a></li><li><a href="rq2.html">RQ2: synchronization</a></li><li><a href="glossary.html">Glossary</a></li></ol></noscript>
+  </nav>
+  <main id="main">
+  <article class="page">
+    <h1>Reproduce the tables and figures</h1>
+
+    <p class="lead">No number of the paper is typed from memory. Each one is in a table that a command wrote from the raw runs, and each command is a make target. This guide shows you the chain from <code>data/raw/*-v3</code> to <code>data/tables/*-v3</code> and <code>paper/figures/</code>, how to run it and check it, and a table that recomputes the main numbers from the committed data every time you open the page.</p>
+
+    <h2 id="chain">The chain</h2>
+    <aside class="callout why"><p class="callout-title">Why</p><p><b>Why must every number be reproducible from a command?</b> Nobody can check a number that was typed from a terminal: not a reviewer, and not the author a month later. With the chain below, "where does 0.42 come from?" has one answer: a file and the command that wrote it. <a href="#numbers">The table at the end of this page</a> recomputes the main numbers from those files every time you open it.</p></aside>
+    <div class="card">
+      <div id="chain-svg" class="diagram"></div>
+      <div id="chain-panel" class="panel" aria-live="polite"><p class="muted">Select a box above.</p></div>
+    </div>
+    <p>For the main campaign, the steps are the lines of <code>make results</code>:</p>
+    <div data-code="make/results.mk|results: ## Every table|11" data-title="make results"></div>
+    <ol>
+      <li><b>Check.</b> <code>analysis.datacheck</code> writes the quality report and stops the chain if
+        a run is missing, failed or disagrees on its checksum (<a href="campaigns.html#quality">The data
+        check</a>).</li>
+      <li><b>Join.</b> <code>harness.collect</code> joins every run into one table, for exploring; the statistics read the raw folder themselves.</li>
+      <li><b>Scale.</b> <code>analysis.v0</code>: one value per run (the median of its 10 measured
+        iterations), the geometric mean over the 30 runs, speedup and efficiency with bootstrap
+        intervals.</li>
+      <li><b>Infer.</b> <code>analysis.results</code>: the contrasts of the analysis plan, with <code>--strict</code> and the 0.25 s foreign CPU threshold for the exclusions of the plan, and Holm over the 10 primary contrasts.</li>
+      <li><b>Cross-check.</b> <code>analysis.robustness</code> (Mann-Whitney and Cliff's δ) and
+        <code>analysis.karp_flatt</code>.</li>
+      <li><b>Draw.</b> <code>analysis.figures</code> and <code>analysis.distributions</code> into
+        <code>paper/figures/</code>.</li>
+      <li><b>Write.</b> <code>paper/final/paper.tex</code> includes the figures and quotes the tables.</li> <li><b>Guard.</b> <code>make tables-check</code> does all of the above again and fails if a table differs from the committed one. CI runs it on another machine whenever the analysis, the harness or the data change.</li>
+    </ol>
+    <p>The other campaigns follow the same pattern in <code>extras-results</code> (extras, weak, SIMD, hybrid), <code>cutoff-results</code>, <code>grain-results</code>, <code>perf-results</code> and <code>v3-results</code> (the sequential references, the engine arms, the grain by threads and the counters of the loop). To run all of it from a clean checkout with the raw data:</p>
+    <pre class="code" style="padding:10px 12px;overflow-x:auto">git checkout main
+make all-results           # every table and figure of every campaign
+make tables-check          # the same, then fail if a committed table differs
+make explainer             # this documentation's data.js</pre>
+    <p class="def"><b>Why do the tables have a sidecar?</b> Each <code>-scaling.json</code> and <code>-contrasts.json</code> records the settings (summary, centre, bootstrap seed and resamples) and the commit that wrote it, in a fixed key order. Regenerating a table from the same data changes only the commit and the time stamp, so a diff shows at once whether a number moved.</p>
+    <p class="src" data-files="make/results.mk, analysis/README.md"></p>
+
+    <h2 id="numbers">Every paper number, its file</h2>
+    <p>These are the main numbers of the study as the final paper (<code>paper/final/paper.tex</code>) and this documentation state them, next to the value of the table. The "Table gives" column is computed in your browser from <code>assets/data.js</code>, which is generated from the tables, so a mismatch here means that the text and the data disagree.</p>
+    <div id="number-check"></div>
+    <p>Numbers that are not in the table above are in the same files. The run counts of the paper come from the specs (<a href="campaigns.html#list">Every campaign of the study</a>), the description of the machine from <code>data/raw/campaign-v3/sysinfo/</code>, the machine code of the atomic add from <code>data/probes/engine-code/</code>, the probe times from <code>data/probes/atomic-increment/</code>, and the pilot numbers that justify a design decision from the pilot campaigns and their ADRs.</p>
+
+    <h2 id="explainer">The numbers of this documentation</h2>
+    <p>Every table and chart of this documentation is drawn from <code>assets/data.js</code>, which one script writes. Where a sentence quotes a number, it is a copy: the table or chart next to it has the value from the file, and the table above recomputes the main ones.</p>
+    <div class="scroll-x"><table class="t">
+      <thead><tr><th>Part of data.js</th><th>Read from</th></tr></thead>
+      <tbody>
+        <tr><td><code>tables</code></td><td>Every CSV in <code>data/tables/*-v3/</code> (one key per file, one object per row), except the per-run perf table</td></tr>
+        <tr><td><code>sources</code></td><td>The path of each of those CSVs: the "source:" links under every chart</td></tr>
+        <tr><td><code>forkJoin</code></td><td>The <code>calibration-warm</code> rows of every run in <code>data/raw/campaign-v3</code>: per environment, N and probe, the median of the run medians and the mean of all calls</td></tr>
+        <tr><td><code>coreCheck</code>, <code>atomicIncrement</code></td><td>The per-core check (<code>data/checks/core-check/runs</code>) and the atomic increment probe (<code>data/probes/atomic-increment/passes.csv</code>): checks, never results</td></tr> <tr><td><code>runMedians</code></td><td>The per-run medians of three configurations, for the bootstrap widget</td></tr> <tr><td><code>code</code></td><td>Every excerpt a page asks for with <code>data-code=&quot;file|first line|lines&quot;</code>, read from the repository</td></tr>
+      </tbody>
+    </table></div>
+    <div data-code="scripts/explainer_data.py|def render|12" data-title="What goes into data.js"></div>
+    <pre class="code" style="padding:10px 12px;overflow-x:auto">make explainer                                 # python3 -m scripts.explainer_data
+python3 -m scripts.explainer_data --check      # exit 1 if data.js is out of date</pre>
+    <p>An excerpt is found by the text of its first line, not by its line number, so it follows the code when lines move. If that text is gone, the script stops and does not show the wrong lines. Run it again after any change to the tables or to code that a page shows.</p>
+    <p class="src" data-files="scripts/explainer_data.py, docs/explainer/README.md"></p>
+
+    <footer class="pager" id="pager"></footer>
+  </article>
+  </main>
+  <aside class="outline" id="outline" aria-label="On this page"></aside>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/glossary.js"></script>
+<script>
+window.page = function (UI) {
+  var el = UI.el, $ = UI.$, fmt = UI.fmt, D = UI.D;
+  var BOXES = [
+    { key: "raw", t: "data/raw", s: "*-v3 runs", d: "The runs as they were written: one CSV of times and one JSON of context per run, plus the campaign journal. Never edited.", page: "data.html#raw" },
+    { key: "check", t: "datacheck", s: "quality.md", d: "The quality report: missing, failed and conflicting runs, strict validation, foreign CPU, clock, order drift. Blocks the chain if the data cannot be analysed.", page: "campaigns.html#quality" },
+    { key: "stats", t: "analysis", s: "v0, results, ...", d: "One value per run, speedups with bootstrap intervals, the plan's contrasts with Holm, the robustness check, Karp-Flatt, cutoff, grain, counters.", page: "reading.html#speedup" },
+    { key: "tables", t: "data/tables", s: "*-v3 CSV", d: "One table per question, with a JSON sidecar that records the settings and the commit.", page: "data.html#tables" },
+    { key: "figures", t: "figures", s: "paper/figures", d: "PDF figures drawn by matplotlib from the same raw runs.", page: "data.html#figures" },
+    { key: "paper", t: "paper.tex", s: "quotes, includes", d: "The paper includes the figures and quotes the tables; the main numbers are checked below.", page: "reproduce.html#numbers" }
+  ];
+  var W = 760, bw = 104, gap = (W - 20 - bw * BOXES.length) / (BOXES.length - 1);
+  var svg = '<svg viewBox="0 0 ' + W + ' 86" role="img" aria-label="From raw runs to the paper">';
+  BOXES.forEach(function (b, i) {
+    var x = 10 + i * (bw + gap);
+    if (i) svg += '<path class="arrow" d="M' + (x - gap) + ' 40 h ' + (gap - 2) + '"/>';
+    svg += '<rect class="box" data-key="' + b.key + '" x="' + x + '" y="14" width="' + bw + '" height="52" rx="8"/>' +
+      '<text x="' + (x + bw / 2) + '" y="38" text-anchor="middle" font-size="13" font-weight="600">' + b.t + '</text>' +
+      '<text x="' + (x + bw / 2) + '" y="55" text-anchor="middle" font-size="10" style="fill:var(--muted)">' + b.s + '</text>';
+  });
+  $("#chain-svg").innerHTML = svg + "</svg>";
+  var details = {};
+  BOXES.forEach(function (b) {
+    details[b.key] = function (panel) {
+      panel.appendChild(el("h3", { style: "margin-top:0", text: b.t }));
+      panel.appendChild(el("p", { text: b.d }));
+      panel.appendChild(el("p", {}, [el("a", { href: b.page, text: "Read more →" })]));
+    };
+  });
+  UI.clickable($("#chain-svg"), $("#chain-panel"), details).pick("stats");
+
+  var ENVS = ["native", "chrome", "firefox"];
+  function sc(table, w) { var r = UI.row(table, w); return r || {}; }
+  function ctr(env, workload, k) { return sc("campaign-v3-contrasts", { question: workload === "filter" ? "RQ1" : "RQ2", environment: env, workload: workload, threads: 8, k: k == null ? "" : k }); }
+  function scale(env, workload, k, n, table) { return sc(table || "campaign-v3-scaling", { environment: env, workload: workload, threads: n, k: k == null ? "" : k }); }
+  function list(f, d) { return ENVS.map(function (e) { return fmt(f(e), d); }).join(" / "); }
+  function range(values, d) { var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values); return fmt(lo, d) === fmt(hi, d) ? fmt(lo, d) : fmt(lo, d) + " to " + fmt(hi, d); }
+  function fj(env, workload, phase) { var r = UI.row("campaign-v3-fork-join", { environment: env, threads: 8, workload: workload, probe: "par-iter", phase: phase }); return r ? r.median_of_run_medians_us : null; }
+  function parts(env, k) { return UI.row("campaign-v3-rq2-threads", { environment: env, k: k }); }
+  function part(env, col, digits) { return [1, 4, 16, 256].map(function (k) { return fmt(parts(env, k)[col], digits); }).join(" / "); }
+  function loop(env, n, counter) { return UI.row("perf-loop-v3-counters", { environment: env, workload: "filter", threads: n, counter: counter }).per_pixel; }
+  function tierMs(env, wl, k, n, variant) { return UI.row("tier-v3-arms", { environment: env, workload: wl, k: k, threads: n, variant: variant }).center_ns / 1e6; }
+  var rob = UI.rows("campaign-v3-robustness"), rej = rob.filter(function (r) { return r.rejected === "yes"; });
+  var primaries = UI.rows("campaign-v3-contrasts").filter(function (r) { return r.primary === "yes"; });
+  function halfWidth(q) {
+    return Math.max.apply(null, primaries.filter(function (r) { return r.question === q; }).map(function (r) {
+      return Math.max(r.primary_high / r.effect - 1, 1 - r.primary_low / r.effect) * 100;
+    }));
+  }
+  var NUMS = [
+    { what: "Filter speedup at N = 8 (native / Chrome / Firefox)", paper: "6.96 / 6.92 / 7.34", src: "campaign-v3-scaling",
+      data: function () { return list(function (e) { return scale(e, "filter", null, 8).speedup; }, 2); } },
+    { what: "Filter efficiency at N = 8", paper: "0.87 / 0.87 / 0.92", src: "campaign-v3-scaling",
+      data: function () { return list(function (e) { return scale(e, "filter", null, 8).efficiency; }, 2); } },
+    { what: "RQ1: Chrome's filter speedup over native's, 99.5 % CI", paper: "0.996 [0.987, 1.004]", src: "campaign-v3-contrasts",
+      data: function () { var r = ctr("chrome", "filter"); return fmt(r.effect, 3) + " [" + fmt(r.primary_low, 3) + ", " + fmt(r.primary_high, 3) + "]"; } },
+    { what: "RQ1: Firefox's filter speedup over native's, 99.5 % CI", paper: "1.055 [1.034, 1.072], rejected", src: "campaign-v3-contrasts",
+      data: function () { var r = ctr("firefox", "filter"); return fmt(r.effect, 3) + " [" + fmt(r.primary_low, 3) + ", " + fmt(r.primary_high, 3) + "], " + (r.rejected === "yes" ? "rejected" : "not rejected"); } },
+    { what: "RQ1 over every N: Chrome's filter speedup over native's, lowest to highest; widest 95 % CI", paper: "0.985 to 0.998; within [0.979, 1.006]", src: "campaign-v3-contrasts",
+      data: function () { var rs = UI.rows("campaign-v3-contrasts", { question: "RQ1", environment: "chrome", workload: "filter" });
+        return range(rs.map(function (r) { return r.effect; }), 3) + "; within [" + fmt(Math.min.apply(null, rs.map(function (r) { return r.low; })), 3) + ", " + fmt(Math.max.apply(null, rs.map(function (r) { return r.high; })), 3) + "]"; } },
+    { what: "RQ1: Firefox's filter speedup over native's at N = 6 and 7, 95 % CI", paper: "1.020 [1.009, 1.030], 1.036 [1.026, 1.045]", src: "campaign-v3-contrasts",
+      data: function () { return [6, 7].map(function (n) { var r = UI.row("campaign-v3-contrasts", { question: "RQ1", environment: "firefox", workload: "filter", threads: n }); return fmt(r.effect, 3) + " [" + fmt(r.low, 3) + ", " + fmt(r.high, 3) + "]"; }).join(", "); } },
+    { what: "Filter time over native's at N = 1 and N = 8 (Chrome; Firefox)", paper: "1.17, 1.18; 1.36, 1.29", src: "campaign-v3-scaling",
+      data: function () { return ["chrome", "firefox"].map(function (e) { return [1, 8].map(function (n) { return fmt(scale(e, "filter", null, n).center_ns / scale("native", "filter", null, n).center_ns, 2); }).join(", "); }).join("; "); } },
+    { what: "RQ1: Firefox's advantage against sequential code; with the mean of a run", paper: "1.04; 1.037", src: "campaign-v3-sequential, campaign-v3-sensitivity",
+      data: function () {
+        var f = UI.row("campaign-v3-sequential", { environment: "firefox", workload: "filter", threads: 8 }), n = UI.row("campaign-v3-sequential", { environment: "native", workload: "filter", threads: 8 });
+        var m = UI.row("campaign-v3-sensitivity", { question: "RQ1", environment: "firefox" });
+        return fmt(f.speedup_vs_sequential / n.speedup_vs_sequential, 2) + "; " + fmt(m.summary_mean_effect, 3); } },
+    { what: "RQ2 at N = 8: Chrome at k = 1, 4, 16, 256", paper: "2.26 / 1.77 / 1.42 / 0.42", src: "campaign-v3-contrasts",
+      data: function () { return [1, 4, 16, 256].map(function (k) { return fmt(ctr("chrome", "hist-atomic", k).effect, 3); }).join(" / "); } },
+    { what: "RQ2 at N = 8: Firefox at k = 1, 4, 16, 256; rejected", paper: "1.01 / 0.97 / 0.83 / 0.80; three of four", src: "campaign-v3-contrasts",
+      data: function () { var rs = [1, 4, 16, 256].map(function (k) { return ctr("firefox", "hist-atomic", k); });
+        return rs.map(function (r) { return fmt(r.effect, 2); }).join(" / ") + "; " + rs.filter(function (r) { return r.rejected === "yes"; }).length + " of 4"; } },
+    { what: "RQ2 with one thread: Chrome, k = 1, 4, 16, 256", paper: "1.89 / 1.45 / 1.03 / 0.88", src: "campaign-v3-rq2-threads",
+      data: function () { return part("chrome", "effect_one_thread", 2); } },
+    { what: "RQ2 with one thread: Firefox, k = 1, 4, 16, 256", paper: "1.00 / 0.98 / 0.79 / 0.79", src: "campaign-v3-rq2-threads",
+      data: function () { return part("firefox", "effect_one_thread", 2); } },
+    { what: "What 8 threads add: Chrome, k = 1, 4, 16, 256", paper: "1.20 / 1.22 / 1.38 / 0.47", src: "campaign-v3-rq2-threads",
+      data: function () { return part("chrome", "added_by_threads", 2); } },
+    { what: "What 8 threads add: Firefox, largest", paper: "1.06 (k = 16)", src: "campaign-v3-rq2-threads",
+      data: function () { var best = [1, 4, 16, 256].map(function (k) { return [parts("firefox", k).added_by_threads, k]; }).sort(function (a, b) { return b[0] - a[0]; })[0]; return fmt(best[0], 2) + " (k = " + best[1] + ")"; } },
+    { what: "Chrome at k = 256, N = 1: local and atomic time over native's", paper: "1.232, 1.085", src: "campaign-v3-scaling",
+      data: function () { return ["hist-local", "hist-atomic"].map(function (w) { return fmt(scale("chrome", w, 256, 1).center_ns / scale("native", w, 256, 1).center_ns, 3); }).join(", "); } },
+    { what: "Firefox's local histogram over native's at N = 8, k = 16 and 256", paper: "1.21, 1.19", src: "campaign-v3-rq2-decomposition",
+      data: function () { return [16, 256].map(function (k) { return fmt(UI.row("campaign-v3-rq2-decomposition", { environment: "firefox", k: k, quantity: "local" }).ratio, 2); }).join(", "); } },
+    { what: "Native local time as a share of the atomic time at N = 8, over k", paper: "0.6 to 2.3 %", src: "campaign-v3-scaling",
+      data: function () { return range([1, 4, 16, 256].map(function (k) { return 100 * scale("native", "hist-local", k, 8).center_ns / scale("native", "hist-atomic", k, 8).center_ns; }), 1) + " %"; } },
+    { what: "Firefox: time sharing adds over native's, widest 95 % CI bound from 1", paper: "intervals reach 7 %", src: "campaign-v3-rq2-decomposition",
+      data: function () { return fmt(100 * Math.max.apply(null, [1, 4, 16, 256].map(function (k) { var r = UI.row("campaign-v3-rq2-decomposition", { environment: "firefox", k: k, quantity: "excess" }); return Math.max(r.high - 1, 1 - r.low); })), 1) + " %"; } },
+    { what: "Firefox: time sharing adds over native's, largest distance from 1", paper: "within 5.5 %", src: "campaign-v3-rq2-decomposition",
+      data: function () { return fmt(100 * Math.max.apply(null, [1, 4, 16, 256].map(function (k) { return Math.abs(UI.row("campaign-v3-rq2-decomposition", { environment: "firefox", k: k, quantity: "excess" }).ratio - 1); })), 1) + " %"; } },
+    { what: "Firefox's local histogram over native's at N = 1, k = 16 and 256", paper: "1.27", src: "campaign-v3-scaling",
+      data: function () { return [16, 256].map(function (k) { return fmt(scale("firefox", "hist-local", k, 1).center_ns / scale("native", "hist-local", k, 1).center_ns, 2); }).join(", "); } },
+    { what: "Native atomic histogram at k = 256, N = 1 / 4 / 8 (ms)", paper: "380 / 640 / 415", src: "campaign-v3-scaling",
+      data: function () { return [1, 4, 8].map(function (n) { return fmt(scale("native", "hist-atomic", 256, n).center_ns / 1e6, 0); }).join(" / "); } },
+    { what: "Chrome's one-thread effect at k = 1 with V8's baseline compiler", paper: "1.11", src: "tier-v3-arms, campaign-v3-scaling",
+      data: function () { return fmt((tierMs("chrome", "hist-atomic", 1, 1, "baseline") / tierMs("chrome", "hist-local", 1, 1, "baseline")) / (scale("native", "hist-atomic", 1, 1).center_ns / scale("native", "hist-local", 1, 1).center_ns), 2); } },
+    { what: "Atomic histogram at k = 256, N = 8: V8 baseline, native (ms)", paper: "270, 414", src: "tier-v3-arms",
+      data: function () { return fmt(tierMs("chrome", "hist-atomic", 256, 8, "baseline"), 0) + ", " + fmt(tierMs("native", "hist-atomic", 256, 8, "-"), 0); } },
+    { what: "Filter instructions per pixel, one thread (native / Chrome / Firefox)", paper: "4.10 / 5.52 / 5.41", src: "perf-loop-v3-counters",
+      data: function () { return list(function (e) { return loop(e, 1, "instructions"); }, 2); } },
+    { what: "Filter cycles per pixel, one thread", paper: "1.07 / 1.24 / 1.45", src: "perf-loop-v3-counters",
+      data: function () { return list(function (e) { return loop(e, 1, "cycles"); }, 2); } },
+    { what: "Filter cycles per pixel, rise from 1 to 8 threads", paper: "8.5 / 4.9 / 3.2 %", src: "perf-loop-v3-rises",
+      data: function () { return list(function (e) { return 100 * (UI.row("perf-loop-v3-rises", { environment: e, workload: "filter", threads: 8, counter: "cycles" }).over_one_thread - 1); }, 1) + " %"; } },
+    { what: "Atomic histogram speedup at k = 256, N = 8", paper: "0.92 / 1.96 / 0.97", src: "campaign-v3-scaling",
+      data: function () { return list(function (e) { return scale(e, "hist-atomic", 256, 8).speedup; }, 2); } },
+    { what: "Atomic over local time at k = 1, N = 1 (Chrome, native)", paper: "4.6, 2.5", src: "campaign-v3-scaling",
+      data: function () { return ["chrome", "native"].map(function (e) { return fmt(scale(e, "hist-atomic", 1, 1).center_ns / scale(e, "hist-local", 1, 1).center_ns, 1); }).join(", "); } },
+    { what: "Half-width of the primary 99.5 % intervals (RQ1, RQ2)", paper: "±2 %, ±7 %", src: "campaign-v3-contrasts",
+      data: function () { return "±" + fmt(halfWidth("RQ1"), 1) + " %, ±" + fmt(halfWidth("RQ2"), 1) + " %"; } },
+    { what: "Mann-Whitney: smallest |δ| of the rejected contrasts; how many with |δ| = 1", paper: "0.74; six", src: "campaign-v3-robustness",
+      data: function () { return fmt(Math.min.apply(null, rej.map(function (r) { return Math.abs(r.cliffs_delta); })), 2) + "; " + rej.filter(function (r) { return Math.abs(r.cliffs_delta) === 1; }).length; } },
+    { what: "Waking 8 sleeping workers: cold empty par_iter at N = 8, filter runs (µs)", paper: "195 / 405 / 220", src: "campaign-v3-fork-join",
+      data: function () { return list(function (e) { return fj(e, "filter", "cold"); }, 0); } },
+    { what: "Back-to-back entry: warm empty par_iter at N = 8, all runs (µs)", paper: "5 / 25 / 20", src: "campaign-v3-fork-join",
+      data: function () { return list(function (e) { return fj(e, "all", "warm"); }, 1); } },
+    { what: "Native Karp-Flatt fraction of the filter, N = 2 to N = 8, 95 % CI", paper: "0.018 [0.017, 0.019] to 0.021 [0.021, 0.022]", src: "campaign-v3-karp-flatt",
+      data: function () { return [2, 8].map(function (n) { var r = scale("native", "filter", null, n, "campaign-v3-karp-flatt"); return fmt(r.serial_fraction, 3) + " [" + fmt(r.serial_fraction_low, 3) + ", " + fmt(r.serial_fraction_high, 3) + "]"; }).join(" to "); } },
+    { what: "Native overhead of the filter T_N - T_1/N, N = 2 to N = 8 (µs)", paper: "202 to 424", src: "campaign-v3-scaling",
+      data: function () { var t1 = scale("native", "filter", null, 1).center_ns; return [2, 8].map(function (n) { return fmt((scale("native", "filter", null, n).center_ns - t1 / n) / 1000, 0); }).join(" to "); } },
+    { what: "Filter budget at N = 8: T_1/8 (µs)", paper: "2825 / 3311 / 3851", src: "campaign-v3-scaling",
+      data: function () { return list(function (e) { return scale(e, "filter", null, 1).center_ns / 8 / 1000; }, 0); } },
+    { what: "Filter budget at N = 8: rise of cycles x T_1/8 (µs)", paper: "240 / 162 / 123", src: "perf-loop-v3-rises, campaign-v3-scaling",
+      data: function () { return list(function (e) { return (UI.row("perf-loop-v3-rises", { environment: e, workload: "filter", threads: 8, counter: "cycles" }).over_one_thread - 1) * scale(e, "filter", null, 1).center_ns / 8 / 1000; }, 0); } },
+    { what: "Filter budget at N = 8: measured T_8 - T_1/8 (µs)", paper: "424 / 515 / 349", src: "campaign-v3-scaling",
+      data: function () { return list(function (e) { return (scale(e, "filter", null, 8).center_ns - scale(e, "filter", null, 1).center_ns / 8) / 1000; }, 0); } },
+    { what: "One worker's cold wake: broadcast probe at N = 1, filter runs (µs)", paper: "169.5 / 175 / 180", src: "campaign-v3-fork-join",
+      data: function () { return list(function (e) { return UI.row("campaign-v3-fork-join", { environment: e, threads: 1, workload: "filter", probe: "broadcast", phase: "cold" }).median_of_run_medians_us; }, 1); } },
+    { what: "Native cold wake, par_iter probe at N = 2 / 8 (µs)", paper: "177 / 195", src: "campaign-v3-fork-join",
+      data: function () { return [2, 8].map(function (n) { return fmt(UI.row("campaign-v3-fork-join", { environment: "native", threads: n, workload: "filter", probe: "par-iter", phase: "cold" }).median_of_run_medians_us, 0); }).join(" / "); } },
+    { what: "Wake's share of the native overhead growth N = 2 to 8, through T_1/N (µs)", paper: "about 80 of 222", src: "campaign-v3-fork-join, campaign-v3-scaling",
+      data: function () { var w1 = UI.row("campaign-v3-fork-join", { environment: "native", threads: 1, workload: "filter", probe: "broadcast", phase: "cold" }).median_of_run_medians_us;
+        function wk(n) { return UI.row("campaign-v3-fork-join", { environment: "native", threads: n, workload: "filter", probe: "par-iter", phase: "cold" }).median_of_run_medians_us; }
+        var t1 = scale("native", "filter", null, 1).center_ns / 1000, g = (scale("native", "filter", null, 8).center_ns / 1000 - t1 / 8) - (scale("native", "filter", null, 2).center_ns / 1000 - t1 / 2);
+        return fmt((wk(8) - w1 / 8) - (wk(2) - w1 / 2), 0) + " of " + fmt(g, 0); } },
+    { what: "Native filter at N = 8: bytes moved per second, and with the AVX2 build (GB/s; peak 67.2)", paper: "41; 50 (61 %, 74 %)", src: "campaign-v3-scaling, simd-v3-variants",
+      data: function () { var bytes = 2 * 8192 * 8192, a = bytes / scale("native", "filter", null, 8).center_ns, b = bytes / UI.row("simd-v3-variants", { build: "avx2", environment: "native", threads: 8 }).center_ns;
+        return fmt(a, 0) + "; " + fmt(b, 0) + " (" + fmt(100 * a / 67.2, 0) + " %, " + fmt(100 * b / 67.2, 0) + " %)"; } },
+    { what: "Weak scaling, native filter: T_8 - T_1 against strong T_8 - T_1/8; weak T_1 against strong T_1/8 (µs)", paper: "456 against 424; 2804 against 2825", src: "weak-v3-scaling, campaign-v3-scaling",
+      data: function () { var w1 = scale("native", "filter", null, 1, "weak-v3-scaling").center_ns, w8 = scale("native", "filter", null, 8, "weak-v3-scaling").center_ns, s1 = scale("native", "filter", null, 1).center_ns, s8 = scale("native", "filter", null, 8).center_ns;
+        return fmt((w8 - w1) / 1000, 0) + " against " + fmt((s8 - s1 / 8) / 1000, 0) + "; " + fmt(w1 / 1000, 0) + " against " + fmt(s1 / 8000, 0); } },
+    { what: "Weak scaling efficiency of the filter at N = 8", paper: "0.860 / 0.851 / 0.915", src: "weak-v3-scaling",
+      data: function () { return list(function (e) { return scale(e, "filter", null, 8, "weak-v3-scaling").weak_efficiency; }, 3); } },
+    { what: "Private atomics at k = 1, N = 8: Chrome time over native's", paper: "1.85", src: "extras-v3-scaling",
+      data: function () { return range([8].map(function (n) { return scale("chrome", "hist-atomic-private", 1, n, "extras-v3-scaling").center_ns / scale("native", "hist-atomic-private", 1, n, "extras-v3-scaling").center_ns; }), 2); } },
+    { what: "Packed over padded atomics at k = 256, N = 8", paper: "1.18 / 3.45 / 1.25", src: "extras-v3-scaling",
+      data: function () { return list(function (e) { return scale(e, "hist-atomic-packed", 256, 8, "extras-v3-scaling").center_ns / scale(e, "hist-atomic", 256, 8, "extras-v3-scaling").center_ns; }, 2); } },
+    { what: "Scalar build: Chrome's filter time over native's, every N", paper: "1.48 to 1.50", src: "simd-v3-variants",
+      data: function () { return range(UI.rows("simd-v3-variants", { build: "scalar", environment: "chrome" }).map(function (r) { return r.over_native; }), 2); } },
+    { what: "E-cores: hybrid N = 20 against P-only N = 8, filter (gain)", paper: "10 to 18 %", src: "hybrid-v3-scaling, campaign-v3-scaling",
+      data: function () { return range(ENVS.map(function (e) {
+        // The sentence is "N up to 20": the gain at N = 20, not at the best N (Chrome peaks at 16).
+        var n20 = UI.row("hybrid-v3-scaling", { environment: e, workload: "filter", threads: 20 }).center_ns;
+        return (scale(e, "filter", null, 8).center_ns / n20 - 1) * 100; }), 0) + " %"; } },
+    { what: "Filter work for efficiency 0.5 at N = 8 (µs)", paper: "125 / 396 / 459", src: "cutoff-estimates",
+      data: function () { return list(function (e) { return sc("cutoff-estimates", { environment: e, workload: "filter", threads: 8, criterion: "worth-it" }).work_us; }, 0); } },
+    { what: "Best grain at 8192² (filter rows; local histogram KB)", paper: "4 rows; 64 to 128 KB", src: "grain-best",
+      data: function () {
+        var g = UI.rows("grain-best", { side: 8192 });
+        return range(g.filter(function (r) { return r.workload === "filter"; }).map(function (r) { return r.best_grain; }), 0) + " rows; " +
+          range(g.filter(function (r) { return r.workload === "hist-local"; }).map(function (r) { return r.best_grain; }), 0) + " KB"; } },
+    { what: "Rayon's adaptive split against the best grain at 8192²", paper: "within 3 %", src: "grain-best",
+      data: function () { return "at most " + fmt((Math.max.apply(null, UI.rows("grain-best", { side: 8192 }).map(function (r) { return r.adaptive_over_best; })) - 1) * 100, 1) + " % slower"; } },
+    { what: "V8's retries: extra locked loads per add, k = 1, N = 8", paper: "0.242 [0.225, 0.259]", src: "perf-v3-retries",
+      data: function () { var r = sc("perf-v3-retries", { environment: "chrome", k: 1 }); return fmt(r.excess_lock_loads, 3) + " [" + fmt(r.low, 3) + ", " + fmt(r.high, 3) + "]"; } },
+    { what: "HITMs per add at k = 256, N = 8: read plus RFO, requests that met a modified line (native / Chrome / Firefox)", paper: "1.04 / 1.23 / 0.90", src: "perf-v3-counters",
+      data: function () { return list(function (e) { var w = { environment: e, k: 256, threads: 8 }; function c(n) { w.counter = n; return sc("perf-v3-counters", w).mean; } return c("read_hitm") + c("rfo_hitm"); }, 2); } },
+    { what: "Cycles of the 8 cores per add at k = 256, N = 8", paper: "158 / 86 / 164", src: "perf-v3-counters",
+      data: function () { return list(function (e) { return sc("perf-v3-counters", { environment: e, k: 256, threads: 8, counter: "cycles" }).mean; }, 0); } },
+    { what: "Atomic histogram at k = 256, N = 8: Chrome opt., Chrome base., Firefox base., Firefox opt., native (ms)", paper: "210, 270, 327, 393, 414", src: "tier-v3-arms",
+      data: function () { return [["chrome", "optimizing"], ["chrome", "baseline"], ["firefox", "baseline"], ["firefox", "optimizing"], ["native", "-"]].map(function (a) { return fmt(tierMs(a[0], "hist-atomic", 256, 8, a[1]), 0); }).join(", "); } },
+    { what: "The same at N = 1 (ms)", paper: "412, 403, 384, 380, 380", src: "tier-v3-arms",
+      data: function () { return [["chrome", "optimizing"], ["chrome", "baseline"], ["firefox", "baseline"], ["firefox", "optimizing"], ["native", "-"]].map(function (a) { return fmt(tierMs(a[0], "hist-atomic", 256, 1, a[1]), 0); }).join(", "); } },
+    { what: "Chrome's read HITMs per add at N = 8, k = 1 and 256", paper: "0.30, 0.71", src: "perf-v3-counters",
+      data: function () { return [1, 256].map(function (k) { return fmt(sc("perf-v3-counters", { environment: "chrome", k: k, threads: 8, counter: "read_hitm" }).mean, 2); }).join(", "); } }
+  ];
+  $("#number-check").appendChild(UI.table(NUMS, [
+    { label: "Number", key: "what" },
+    { label: "Stated", key: "paper" },
+    { label: "Table gives", value: function (r) { try { return r.data(); } catch (e) { return "?"; } } },
+    { label: "File", value: function (r) {
+      if (!r.src) return UI.repoLink("data/raw/campaign-v3");
+      var span = el("span");
+      r.src.split(", ").forEach(function (n, i) { if (i) span.appendChild(document.createTextNode(", ")); span.appendChild(UI.repoLink((D.sources || {})[n] || n)); });
+      return span; } }
+  ]));
+};
+</script>
+<script src="assets/app.js"></script>
+</body>
+</html>
