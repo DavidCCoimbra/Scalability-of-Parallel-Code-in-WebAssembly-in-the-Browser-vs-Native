@@ -76,6 +76,7 @@ flowchart LR
 | Why runs are paired by repetition index | `analysis/inference/robustness.py` (`paired_log_ratios`, `repairing_shares`) |
 | The gate's slow early iterations, quoted next to W | ADR 0087 |
 | Weak against strong scaling at N = 8 (loss 456 against 424 µs) and the cold wake at N = 1 (1.3 µs) | `weak-v3-scaling.csv` (`native,filter,...,1` and `...,8`), `campaign-v3-scaling.csv`, `campaign-v3-fork-join.csv` (`native,filter,1,par-iter,cold`) |
+| Memory configuration and its peak (DDR5 at 4200 MT/s, two channels, 67.2 GB/s; 61% and 74%) | `data/checks/host-memory/README.md` |
 | Karp-Flatt with its intervals (0.018 [0.017, 0.019] at N = 2, 0.021 [0.021, 0.022] at N = 8) | `campaign-v3-karp-flatt.csv` (`native,filter,...,2` and `...,8`) |
 | Cycle rises and their intervals (native 8.5 %, Chrome 4.9 %, Firefox 3.2 %) | `data/tables/perf-loop-v3/perf-loop-v3-rises.csv` (`*,filter,,8,cycles`) |
 | Warm entry 5, 25 and 20 µs | `campaign-v3-fork-join.csv` (`*,all,8,par-iter,warm`) |
