@@ -48,7 +48,7 @@ private counters, atomic counters cost Chrome up to 2.26 times as much as
 natively. On one to four counters most of it is a one-thread code cost:
 V8's optimizing compiler turns an atomic add into a compare-and-swap loop,
 the cost mostly disappears with V8's other compiler, and a native program
-with the same loop reproduces it; eight threads multiply it by 1.2 to 1.4. In Firefox the planned measure
+with the same loop reproduces it; eight threads multiply it by about 1.2. In Firefox the planned measure
 says sharing costs less than natively in three of four cases, mostly
 because its private-counter version is slower; an exploratory measure
 added after the data, the time that sharing adds, suggests it is within
@@ -440,7 +440,7 @@ each other back to back, as in the small regions of
 Section~\ref{sec:extensions}, the workers are still awake and entering an
 empty region (\emph{warm}, the back-to-back empty region timed in every
 run) costs 5~µs natively against 25 in Chrome and about 20 (one clock
-tick) in Firefox (medians over all runs). A sleeping worker waits on a futex natively and on
+tick) in Firefox (medians over all runs). A sleeping worker waits on a futex (the kernel's wait on a memory word) natively and on
 \texttt{memory.atomic.wait32}, implemented by the engine, in WASM; whether
 that is why Chrome's wake costs about twice native's was not tested.
 
@@ -568,7 +568,7 @@ for a reason not explained: the level at $N=8$ is one point on a moving curve.
 
 \begin{table}[t]
 \caption{The filter's loss to the ideal at $N=8$, per iteration in µs.
-The wake is an upper bound: under work stealing, workers that wake late
+The wake is likely an upper bound: under work stealing, workers that wake late
 take less work.}
 \label{tab:budget}
 \footnotesize
@@ -626,8 +626,8 @@ times.
 the input grows with $N$ (Section~\ref{sec:extensions}; at $N=8$ its
 input is the strong-scaling image), loses as much as strong scaling
 (natively 456 against 424~µs). A constant serial part paid at every $N$
-would lose nothing there, so it is ruled out; the loss is overhead that
-appears only with threads: the cold wake (1.3~µs natively at $N=1$, 195
+would lose nothing there, so it is ruled out. Table~\ref{tab:budget} puts
+the loss in overhead that appears only with threads: the cold wake (1.3~µs natively at $N=1$, 195
 at $N=8$) and a rise in cycles per pixel (Table~\ref{tab:budget}). From 1
 to 8 threads the instructions per pixel stay the
 same, while the cycles per pixel rise by 8.5\% natively, 4.9\% in Chrome
@@ -681,8 +681,8 @@ natively and 0.89 in Firefox), and spending 86 cycles of the 8 cores per
 add against 158 and 164. So Chrome moves more lines per add (1.23 against
 1.04 and 0.90), in about half the time: the counters do not support a
 lower request rate. Our leading hypothesis, not established, is the
-spacing between locked operations on a line: a slower increment loop
-leaves more time between them. The observation is Table~\ref{tab:sequence}:
+spacing between one thread's locked operations: a slower increment loop
+does more unlocked work between them. The observation is Table~\ref{tab:sequence}:
 at $k=256$ the eight-thread times (210, 270, 327, 393, 414~ms) run in the
 opposite order to the one-thread ones (412, 403, 384, 380, 380), so a
 faster increment is not faster there.
@@ -731,8 +731,9 @@ the filter keeps 0.860 of its one-thread rate natively, 0.851 in Chrome and
 0.915 in Firefox, against a strong-scaling efficiency of 0.869, 0.865 and
 0.917. The one-thread weak input
 (8192$\times$1024, 8~MiB in and 8~MiB out) fits the 36~MB cache while the
-strong one does not, a confound that looks small: natively the weak
-one-thread time is 0.8\% below $T_1/8$ (2804 against 2825~µs).
+strong one does not: natively the weak one-thread time is 21~µs below
+$T_1/8$ (2804 against 2825~µs), so without the cache the weak loss would be
+about 435 against 424~µs.
 
 \emph{E-cores} (900 runs): with 12 E-cores added and $N$ up to 20, the
 three environments use the slower cores alike.
@@ -765,8 +766,8 @@ Firefox's warm entry at about one tick.
 \section{Discussion}
 
 \emph{RQ1.} With tens of milliseconds of one-thread work per parallel
-region, speedup and efficiency evolve with $N$ in WASM as natively or
-better. With a few milliseconds or less they do not, in Chrome partly
+region, speedup and efficiency evolve with $N$ in WASM within 1.5\% of native
+or better. With a few milliseconds or less they do not, in Chrome partly
 because entering a region costs more (25~µs warm against 5); Firefox's
 warm entry is about one 20~µs tick and its cold wake 220 against 195~µs.
 Amdahl's law~\cite{amdahl1967} would read the
@@ -774,9 +775,9 @@ sub-linear speedup as a serial part; weak scaling rules out a constant one.
 The Karp-Flatt fraction~\cite{karp1990} $e = (1/S - 1/N)/(1 - 1/N)$ rises
 slightly natively, from 0.018 [0.017, 0.019] at $N=2$ to 0.021 [0.021,
 0.022] at $N=8$: the overhead $T_N - T_1/N$ grows from 202 to 424~µs (with
-a constant one $e$ would fall), which matches the
-two parts of Table~\ref{tab:budget}, the wake, absent at $N=1$, and the
-rise in cycles per pixel (240 of 424~µs natively).
+a constant one $e$ would fall). The wake, absent at $N=1$, is nearly
+flat from $N=2$ (177 to 195~µs), so the growth is mostly the rise in
+cycles per pixel (240 of 424~µs natively, Table~\ref{tab:budget}).
 Firefox's higher speedup does not
 mean it runs threads better: relative speedup rewards slower code on a
 loop limited by memory.
@@ -831,12 +832,12 @@ exploratory.
 \section{Conclusion}
 
 With tens of milliseconds of one-thread work per parallel region, the same
-Rust/Rayon code scales in the browser as well as natively or better, and
+Rust/Rayon code scales in the browser within 1.5\% of native or better, and
 WASM costs a factor in time that does not grow with the threads; with much
 less work the browsers scale worse. Relative to private counters, atomic
 counters cost Chrome up to 2.26 times as much as natively: on one to four
 counters mostly a one-thread cost of the code V8 emits for an atomic add,
-which eight threads multiply by 1.2 to 1.4. In Firefox the planned measure
+which eight threads multiply by about 1.2. In Firefox the planned measure
 says sharing costs less, mostly through a slower control; an exploratory
 measure added after the data puts the time sharing adds within 5.5\% of
 native's.
