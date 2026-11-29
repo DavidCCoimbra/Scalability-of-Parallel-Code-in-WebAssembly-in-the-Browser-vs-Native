@@ -2,6 +2,11 @@ from analysis.configuration import Environment
 
 THREADS = (1, 2, 4, 6, 7, 8)
 COLORS: dict[str, str] = {Environment.NATIVE: "#4C78A8", Environment.CHROME: "#E45756", Environment.FIREFOX: "#F58518"}
+# The paper's figures also tell the environments apart by marker and line style, because Chrome's
+# and Firefox's colours are close in print and in greyscale.
+ENVIRONMENT_MARKERS: dict[str, str] = {Environment.NATIVE: "o", Environment.CHROME: "s", Environment.FIREFOX: "^"}
+ENVIRONMENT_LINES: dict[str, str] = {Environment.NATIVE: "-", Environment.CHROME: "--", Environment.FIREFOX: ":"}
+ENVIRONMENT_LABELS: dict[str, str] = {Environment.NATIVE: "Native", Environment.CHROME: "Chrome", Environment.FIREFOX: "Firefox"}
 
 PANEL_COLUMNS = 3
 PANEL_WIDTH = 4

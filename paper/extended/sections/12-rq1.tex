@@ -1,0 +1,223 @@
+\section{RQ1: Scaling Without Synchronization}
+\label{sec:rq1}
+
+The main campaign ran 3 environments $\times$ (9 workload configurations
+$\times$ $N \in \{1,2,4,6,7,8\}$ + 5 sequential references) $\times$ 30
+runs = 5310 runs in one random order (seed 2026112201), in 14.0 hours.
+Tables~\ref{tab:times}, \ref{tab:speedup} and~\ref{tab:efficiency} give the
+time, the speedup and the efficiency of every cell.
+Figure~\ref{fig:efficiency} shows how the efficiency evolves for the
+workloads without shared writes; Figures~\ref{fig:speedup}
+and~\ref{fig:efficiency-all} draw every workload.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/campaign-efficiency-paper.pdf}
+\caption{Efficiency $S_N/N$ against $N$ for the filter and the local
+histogram at two $k$ (geometric means of 30 runs; bands: 95\% CI; dashed:
+ideal).}
+\Description{Efficiency against thread count for the filter and the local histogram at k = 16 and k = 256, one line per environment.}
+\label{fig:efficiency}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/campaign-speedup.pdf}
+\caption{Relative speedup against $N$ per workload (30 runs per point,
+bands: 95\% CI; dashed: ideal).}
+\Description{Speedup against thread count, one panel per workload, for native, Chrome and Firefox.}
+\label{fig:speedup}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/campaign-efficiency.pdf}
+\caption{Efficiency $S_N/N$ against $N$ for every workload (bands: 95\% CI).}
+\Description{Efficiency against thread count, one panel per workload, for native, Chrome and Firefox.}
+\label{fig:efficiency-all}
+\end{figure}
+
+\subsection{The primary result}
+
+The filter's efficiency falls slowly and alike in the three environments
+(Figure~\ref{fig:efficiency}): 0.98 at $N=2$, 0.93 to 0.95 at $N=4$, and at
+$N=8$ 0.87 natively and in Chrome and 0.92 in Firefox. It reaches a
+speedup of 6.96 at $N=8$ natively (95\% CI [6.94,
+6.97]), 6.92 in Chrome [6.89, 6.96] and 7.34 in Firefox [7.24, 7.42]: an
+efficiency of 0.869, 0.865 and 0.917. The two primary RQ1 contrasts
+(Table~\ref{tab:primary}) are the ratios of those speedups to native's:
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Chrome}: 0.996, 99.5\% CI [0.987, 1.004], not rejected
+(Holm-adjusted $p = 0.28$). Chrome's filter speedup is within $-1.3$\% to
+$+0.4$\% of native's. A non-rejection is not proof of equality; the
+interval is the bound.
+\item \emph{Firefox}: 1.055, 99.5\% CI [1.034, 1.072], rejected. Firefox's
+speedup is 5.5\% higher than native's, from a slower baseline: its filter
+takes 30.8~ms on one thread against 22.6~ms natively, and 4.20 against
+3.25~ms on eight. Section~\ref{sec:why-rq1} explains why a slower loop
+scales better here. Firefox's ratio departs from native's only from
+$N=6$ (1.002 and 1.001 at $N=2$ and 4, then 1.02, 1.036 and 1.055;
+Table~\ref{tab:rq1-ratios}).
+\end{itemize}
+
+\paragraph{Firefox's advantage by three measures.} The primary measure gives
+1.055. Against sequential code instead of the pool of one thread the
+filter's speedup is 7.15 in Firefox and 6.90 natively, a ratio of 1.04
+(Section~\ref{sec:sequential}). With the mean of a run's iterations instead
+of the median, a check of the plan, it is 1.037 [1.015, 1.055]
+(Table~\ref{tab:sensitivity}). The mean is lower because Firefox's last
+measured iteration is often slow: in 21 of its 30 filter runs at $N=8$ the
+tenth iteration is more than 5\% above the run's median, against 1 run
+natively and none in Chrome (a count made for this report from the raw
+runs, exploratory). The median of ten is robust to it; the mean is not. All
+three measures are above 1.
+
+\input{tables/primary}
+
+The local histogram, which also has no shared write, stays between 0.94
+and 1.06 in efficiency at every $N$ and $k$ in the three environments, and
+reaches 7.83 to 8.48 at $N=8$.
+The exploratory speedup ratios of every cell are in
+Table~\ref{tab:rq1-ratios}: for the local histogram they stay between 0.99
+and 1.07 at $N=8$. Two features of these curves are taken up later: the
+efficiency above 1 in Firefox at $k \geq 16$ (speedups of 8.26 and 8.48,
+Section~\ref{sec:why-superlinear}), and a dip of the efficiency at six and
+seven threads that recovers at eight, in every environment
+(Section~\ref{sec:dip}).
+
+\subsection{Absolute time: a factor that does not grow}
+
+A speedup compares an environment with itself.
+Table~\ref{tab:absolute} and Figure~\ref{fig:absolute} give the time in the
+browser over the native time at the same $N$. On one thread WASM is slower
+for the filter (Chrome 1.172 times native [1.167, 1.177], Firefox 1.363
+[1.356, 1.372]) and for the local histogram at $k \geq 16$ (1.23 to 1.27
+times), and within 7\% at $k \leq 4$. The ratio does not grow with $N$:
+for the filter at eight threads it is 1.177 in Chrome and 1.292 in Firefox.
+WASM threads cost time, not scalability; in Firefox the factor even falls
+with $N$.
+
+One cell goes the other way: at $k=1$ Chrome's local histogram is 2.7\%
+\emph{faster} than native (0.973 [0.972, 0.974]). With every pixel on one
+counter the loop is a chain through memory, bound by store-to-load
+forwarding and not by throughput; LLVM uses one read-modify-write
+instruction per pixel (\code{inc} on memory) and V8 a load, an add and a
+store. An investigation on the first build timed both sequences by hand in
+a native microbenchmark and reproduced the campaign's difference within
+about 1\%. It is evidence from an earlier build, and it matches the
+listings of v3 (Section~\ref{sec:engine-code}); the point for the reader is
+that the engine's code generator is part of what is measured, in both
+directions.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{../figures/campaign-absolute.pdf}
+\caption{Absolute time of one iteration against $N$ per workload and
+environment.}
+\Description{Absolute time against thread count per workload for the three environments.}
+\label{fig:absolute}
+\end{figure}
+
+\subsection{Is the speedup inflated by a slow baseline?}
+\label{sec:sequential}
+
+Relative speedup divides by the time of a pool of one thread. If that pool
+were slow compared with code that has no pool at all, every speedup would
+be inflated. The sequential references answer it
+(Table~\ref{tab:sequential}): the sequential kernel takes between 0.957 and
+1.072 times the time of the pool of one thread, that is, the pool costs
+between 7\% less and 5\% more than sequential code, in every environment.
+For the filter the pool costs under 1\% natively and in Chrome and 2.5\%
+in Firefox. Against the sequential reference the filter still reaches 6.90,
+6.86 and 7.15 at eight threads, and the local histogram's speedup above 8
+in Firefox is still there (8.09 and 8.12 at $k=16$ and 256). Natively the
+sequential histogram and one task of the local histogram are the same
+machine-code loop.
+
+\input{tables/sequential}
+
+Table~\ref{tab:throughput} gives the same data as nanoseconds per pixel and
+as the \emph{absolute} speedup, the native one-thread time over the time of
+the environment at $N$: on eight threads the filter is 6.96 times faster
+than one native thread natively, 5.91 times in Chrome and 5.38 times in
+Firefox.
+
+\subsection{Fork-join: what does not divide with the work}
+\label{sec:forkjoin}
+
+That factor divides with the work; the cost of entering a parallel region
+does not. The calibration of every run measures it on empty regions
+(Table~\ref{tab:fork-join}), in two states that matter for different
+things.
+
+\paragraph{Cold: the wake paid by every measured iteration.} Between two
+measured iterations the single-threaded checksum runs, so the workers fall
+asleep and each iteration starts by waking them. The cold probe reproduces
+that state: an empty parallel iterator after a pause as long as the
+checksum. In the filter runs at $N=8$ it takes 195~\textmu s natively, 405
+in Chrome and 220 in Firefox (medians over 30 runs of the per-run median),
+6\%, 11\% and 5\% of a filter iteration at that $N$ (3.25, 3.83 and
+4.20~ms). The empty \code{broadcast}, which every worker must run, takes
+205, 460 and 270~\textmu s cold. In the histogram runs the cold probes take
+31 to 34~\textmu s natively, 65 in Chrome and 80 to 85 in Firefox, because
+the pause there is shorter (the histogram's checksum is shorter); so the
+cold cost depends on how long the workers slept, and Chrome's cold call is
+even cheaper than its warm one there. The filter's values are the ones that
+describe the filter's iterations.
+
+\paragraph{Warm: entering a region back to back.} When regions follow each
+other with nothing in between, the workers are still awake. Over all runs
+an empty parallel iterator at $N=8$ then takes 5.4~\textmu s natively, 25
+in Chrome and 20 in Firefox, and an empty \code{broadcast} 7.9, 110 and 60
+(medians; the means, 6.5, 32 and 25 for the iterator, show a tail). Two
+cautions: with a 20~\textmu s clock Firefox's warm values are multiples of
+20 and read 0 at $N \leq 4$, so its 20 is one clock tick; and the warm cost
+steps up at $N=8$ (natively the broadcast takes 1.8 to 3.1~\textmu s up to
+$N=7$ and 7.9 at $N=8$, Chrome's 10 then 110), when the coordinating thread
+shares the eight cores with eight workers, which was not tested as the
+cause.
+
+\paragraph{The loss at $N=8$, accounted.} The time the filter loses to the
+ideal at eight threads, $T_8 - T_1/8$, is 424~\textmu s natively, 515 in
+Chrome and 349 in Firefox per iteration (Table~\ref{tab:simd}). Two
+measured parts add up to roughly that much: the rise of the loop's cycles
+from one thread to eight (8.5\%, 4.9\% and 3.2\% of $T_1/8$:
+240, 162 and 123~\textmu s, Section~\ref{sec:why-rq1}) plus the cold wake
+(195, 405 and 220~\textmu s), that is 435 against 424 natively, 567 against
+515 in Chrome and 343 against 349 in Firefox. The two parts come from
+separate measurements and the wake is taken on an empty region, so this is
+an approximate budget, not a decomposition. Read with it, Firefox scales
+best because its cycles rise least, and Chrome matches native because its
+loop's cycles rise less while its wake costs about twice as much.
+
+\paragraph{Small regions are a different question.} The cutoff and grain
+campaigns (Section~\ref{sec:cutoff}) repeat a region back to back inside
+each timed sample, so they pay the warm cost, not the cold wake. Their
+small images also fit in the cache, which changes the work itself. Their
+thresholds therefore mix the warm cost of entering a region with cache
+residency, and are not caused by the cold wake measured here.
+With tens of milliseconds of work per region these costs are amortized;
+under a millisecond they are a large share of the time.
+
+\subsection{Karp-Flatt}
+
+Table~\ref{tab:karp-flatt} gives the serial fraction that Amdahl's
+law~\cite{amdahl1967} would need to explain each speedup. For the filter at
+$N=8$ it is 0.021 natively, 0.022 in Chrome and 0.013 in Firefox. Natively
+it rises with $N$: 0.018 at $N=2$, 0.019 at $N=4$, 0.020 at $N=6$, 0.022
+at $N=7$ and 0.021 at $N=8$. A truly serial part gives an $e$ that stays
+flat as $N$ grows; an $e$ that rises means an overhead that grows with the
+threads. And the timed region of the filter has no serial part: every row
+is processed in parallel and nothing else is timed. So $e$ here is read as
+a cost of running in parallel, the wake and the cores competing for memory
+of the budget above. For the local
+histogram $e$ is between $-0.008$ and $0.013$ from $N=4$ on.
+
+\input{tables/times}
+\input{tables/speedup}
+\input{tables/efficiency}
+\input{tables/absolute}
+\input{tables/rq1-ratios}
+\input{tables/throughput}
+\input{tables/fork-join}
+\input{tables/karp-flatt}

@@ -77,7 +77,7 @@ cutoff-results: ## Cutoff campaigns: data check and v0 per size, then the cutoff
 	done
 	uv run --no-project --with matplotlib python -m analysis.cutoff --strict $(foreach side,$(CUTOFF_SIDES),data/raw/cutoff-$(side)-$(MEASURED)) \
 		--table data/tables/cutoff-$(MEASURED)/cutoff-table.csv --estimates data/tables/cutoff-$(MEASURED)/cutoff-estimates.csv --model data/tables/cutoff-$(MEASURED)/cutoff-model.csv \
-		--figure paper/figures/cutoff-speedup.pdf
+		--figure paper/figures/cutoff-speedup.pdf --paper-figure paper/figures/cutoff-speedup-paper.pdf
 
 grain-results: ## Grain sweep campaigns: data check per size, then the U-curve points, best grains and figure
 	mkdir -p data/tables/grain-$(MEASURED)

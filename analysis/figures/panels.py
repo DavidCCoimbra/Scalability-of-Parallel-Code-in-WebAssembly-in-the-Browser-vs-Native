@@ -14,6 +14,9 @@ from analysis.figures.style import (
     COLORS,
     DEFAULT_LINE,
     DEFAULT_MARKER,
+    ENVIRONMENT_LABELS,
+    ENVIRONMENT_LINES,
+    ENVIRONMENT_MARKERS,
     LEGEND_COLUMN_SPACING,
     LEGEND_HANDLE_LENGTH,
     LEGEND_SIZE,
@@ -84,25 +87,41 @@ def plot_curve(
     axis.fill_between(xs, [low(point) for point in ordered], [high(point) for point in ordered], color=color, alpha=BAND_ALPHA)
 
 
+# distinct: the paper's style, a marker and a line style per environment and capitalised names.
 def plot_lines(
     axis: Axes,
     series: Mapping[str, Sequence[Point]],
     value: Callable[[Point], float],
     low: Callable[[Point], float],
     high: Callable[[Point], float],
+    distinct: bool = False,
 ) -> None:
     for environment in ENVIRONMENTS:
         points = series.get(environment, [])
         if not points:
             continue
-        plot_curve(axis, points, value, low, high, COLORS[environment], environment)
+        if distinct:
+            plot_curve(
+                axis,
+                points,
+                value,
+                low,
+                high,
+                COLORS[environment],
+                ENVIRONMENT_LABELS[environment],
+                ENVIRONMENT_MARKERS[environment],
+                ENVIRONMENT_LINES[environment],
+            )
+        else:
+            plot_curve(axis, points, value, low, high, COLORS[environment], environment)
         axis.set_xticks(sorted({point.threads for points in series.values() for point in points}))
 
 
 # title: None for the paper's own figures, whose caption says it. shared_legend_columns: when set,
 # one legend above the panels with that many columns, for a figure whose panels have no free
 # corner; its line samples are those of the first panel, drawn in the reference colour because
-# they stand for every panel.
+# they stand for every panel. handle_length: longer line samples in the corner legend, so that a
+# dotted and a dashed style can be told apart.
 def finish(
     figure: Figure,
     axes: list[Axes],
@@ -111,13 +130,14 @@ def finish(
     path: Path,
     legend_size: float = LEGEND_SIZE,
     shared_legend_columns: int | None = None,
+    handle_length: float | None = None,
 ) -> None:
     figure.supxlabel("threads N")
     figure.supylabel(ylabel)
     if title is not None:
         figure.suptitle(title)
     if shared_legend_columns is None:
-        axes[0].legend(fontsize=legend_size)
+        axes[0].legend(fontsize=legend_size, handlelength=handle_length)
         figure.tight_layout()
     else:
         drawn, labels = axes[0].get_legend_handles_labels()

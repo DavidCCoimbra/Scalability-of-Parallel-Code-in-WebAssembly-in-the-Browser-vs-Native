@@ -144,6 +144,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/paper"
           tectonic -X compile paper.tex --keep-logs --keep-intermediates --outdir "$RUNNER_TEMP/paper"
           ! grep -n -E "(Reference|Citation) .* undefined" "$RUNNER_TEMP/paper/paper.log"
+      - name: The extended report compiles with every reference and citation defined
+        working-directory: paper/extended
+        run: |
+          mkdir -p "$RUNNER_TEMP/extended"
+          tectonic -X compile extended.tex --keep-logs --keep-intermediates --outdir "$RUNNER_TEMP/extended"
+          ! grep -n -E "(Reference|Citation) .* undefined" "$RUNNER_TEMP/extended/extended.log"
 
   python:
     runs-on: ubuntu-latest
@@ -153,6 +159,5 @@ jobs:
       - run: python3 -m unittest discover -s harness/tests -t .
       - run: python3 -m unittest discover -s analysis/tests -t .
       - run: python3 scripts/check_adrs.py docs/adr
-      - run: python3 -m scripts.explainer_data --check
       - run: pipx run uv run --no-project --with mypy --with matplotlib mypy --strict harness analysis scripts
       - run: shellcheck bench/build-wasm.sh harness/env/*.sh scripts/*.sh scripts/lib/*.sh
