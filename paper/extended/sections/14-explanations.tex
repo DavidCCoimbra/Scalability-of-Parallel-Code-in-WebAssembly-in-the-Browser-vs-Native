@@ -243,9 +243,10 @@ the counter's line from another core before writing it (0.71 read HITMs
 per add, under 0.01 natively and in Firefox), takes it for writing from
 another core about half as often (0.52 RFO HITMs per add, against 1.04
 natively and 0.89 in Firefox), and spends 86 cycles of the eight cores per
-add against 158 and 164. Added up, Chrome moves more lines per add (1.23,
-against 1.04 natively and 0.90 in Firefox) in about half the time. So the
-counters do not support a lower rate of line requests as the reason.
+add against 158 and 164. Added up, Chrome's requests meet a line modified
+in another core more often per add (1.23 HITMs, against 1.04 natively and
+0.90 in Firefox), in about half the time. So the counters do not support a
+lower rate of line requests as the reason.
 
 \emph{A mechanism that does not hold.} An earlier reading of these
 counters was that V8's plain load can be issued early and overlap with
@@ -444,8 +445,9 @@ on eight cores was not tested (question 4).
 
 In the counters campaign the atomic histogram at $k=1$ with eight threads
 spreads over 25\% to 32\% between its fastest and slowest run, and a run's
-time follows its own count of contended line transfers: Spearman's $\rho$
-between the time and the lines taken for writing from another core is
+time follows its own count of contended requests: Spearman's $\rho$
+between the time and the requests for ownership that met a line modified
+in another core (RFO HITMs) is
 $+0.94$ in Chrome, $+0.63$ natively and $+0.56$ in Firefox; in Chrome it is
 also $+0.92$ with the compare-and-swap attempts. At $k=256$ the runs are
 within 1\% and there is nothing to follow. The levels are states of

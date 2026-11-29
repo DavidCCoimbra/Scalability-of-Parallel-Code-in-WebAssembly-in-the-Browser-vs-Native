@@ -36,9 +36,9 @@ holds. We ask:
 
 \paragraph{The answers in one paragraph.} RQ1: with tens of milliseconds of
 one-thread work per parallel region, WASM threads scale within about 2\% of
-native code or better (lowest 95\% limit over every $N$: 0.979) and cost a factor in time that does not grow with the
+native code or better (descriptive; lowest 95\% limit over every $N$: 0.979) and cost a factor in time that does not grow with the
 threads. With much less work the browsers scale worse, in Chrome consistent
-with a costlier entry into each region (Firefox's warm entry is one clock
+with a costlier entry into each region (exploratory; Firefox's warm entry is one clock
 tick, unresolved). RQ2: in Firefox the planned measure says sharing costs
 less than natively, mostly because its control is slower; the time sharing
 adds, an exploratory measure added after seeing that, is close to native's.

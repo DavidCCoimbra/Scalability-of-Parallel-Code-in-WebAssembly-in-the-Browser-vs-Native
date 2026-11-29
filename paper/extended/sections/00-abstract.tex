@@ -13,7 +13,7 @@ speedup is 0.996 times native's (99.5\% CI [0.987, 1.004]) and Firefox's
 time at any thread count; the engines run a third more instructions per
 pixel and differ in how fast they run them. With much less work per loop
 the browsers scale worse, in Chrome consistent with a costlier entry into
-each loop. Relative to private counters, atomic counters cost Chrome up to
+each loop (exploratory). Relative to private counters, atomic counters cost Chrome up to
 2.26 times as much as natively. On one to four counters most of it is a
 one-thread cost, because V8's optimizing compiler turns an atomic add into
 a compare-and-swap loop: the cost mostly disappears with V8's other

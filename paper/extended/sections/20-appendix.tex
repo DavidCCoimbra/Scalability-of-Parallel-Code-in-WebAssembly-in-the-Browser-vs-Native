@@ -13,7 +13,7 @@ Campaign & Cells & Purpose \\
 \midrule
 campaign & Filter; atomic and local histograms at $k=1$, 4, 16, 256; $N=1$, 2, 4, 6, 7, 8; sequential references at $N=1$; three environments & RQ1 and RQ2 (primary); sequential references (descriptive) \\
 tier & Filter, both histograms at $k=1$ and 256; $N=1$, 8; each browser as shipped, optimizing only, baseline only; native & Which compiler is measured; the RQ2 cause \\
-perf & Atomic histogram at $k=1$ and 256, filter, local histogram at $k=256$; $N=1$, 8; hardware counters & Retries and line transfers per atomic add \\
+perf & Atomic histogram at $k=1$ and 256, filter, local histogram at $k=256$; $N=1$, 8; hardware counters & Retries and HITMs per atomic add \\
 perf-loop1, perf-loop8 & Filter, local histogram at $k=16$ and 256; $N=1$, 8; one and eight passes; 10 runs per cell & Counters of the loop alone \\
 simd-scalar, simd-avx2 & Filter; six thread counts; no SIMD in the three environments; AVX2 natively & What the scaling owes to memory throughput \\
 cutoff (five sizes) & Filter, local histogram at $k=256$; sides 512 to 8192; $N=1$, 2, 4, 8; repeated passes & Where parallelizing stops paying \\

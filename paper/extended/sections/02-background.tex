@@ -35,8 +35,8 @@ warm-up inside each run.
 \paragraph{Cache lines and atomics on x86.} Caches move memory in 64-byte
 lines. A core that writes a line must own it exclusively, so it first
 sends a \emph{request for ownership} (RFO); a request or a plain read that
-finds the line modified in another core's cache is a \emph{HITM}, one
-transfer of the line between cores, which hardware counters count. Two threads that update the same counter make its line bounce
+finds the line modified in another core's cache is a \emph{HITM}, which
+hardware counters count. Two threads that update the same counter make its line bounce
 between their cores (\emph{true sharing}); two threads that update different
 counters on the same line do too (\emph{false sharing}). An atomic add on
 x86 is a \code{lock}-prefixed instruction that holds the line for the whole

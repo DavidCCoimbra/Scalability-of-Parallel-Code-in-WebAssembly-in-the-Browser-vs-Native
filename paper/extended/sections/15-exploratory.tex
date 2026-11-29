@@ -116,15 +116,14 @@ At eight threads the filter keeps 0.860 of its one-thread rate natively
 0.917) within one to two points: the filter's loss is the same whether the
 work per thread shrinks or stays fixed. In time, natively, the weak filter
 at $N=8$ loses 456~\textmu s to its one-thread time against 424 in strong
-scaling. A serial part of constant time would lose nothing here, so this
-shows that a constant serial part is not the cause of the loss
-(Section~\ref{sec:karp-flatt}); it does not by itself say what the
-overhead is. One confound favours the weak
-one-thread run: its input (8192$\times$1024, 8~MiB in and 8~MiB out) fits
-the 36~MB cache while the strong one does not, and natively it takes
-21~\textmu s less than $T_1/8$ of strong scaling (2804 against
-2825~\textmu s); without the cache the weak loss would be about 435
-against 424~\textmu s. The browser over native time ratio stays flat
+scaling. A constant cost per region, such as the cold wake that one worker
+also pays (about 170~\textmu s natively, 195 at $N=8$), would lose about
+150~\textmu s less here than in strong scaling. But the weak one-thread
+input (8192$\times$1024, 8~MiB in and 8~MiB out) fits the 36~MB cache
+while the strong one does not, and natively it takes 21~\textmu s less
+than $T_1/8$ of strong scaling (2804 against 2825~\textmu s), which can
+hide that difference. Weak scaling therefore cannot separate a constant
+cost from the cache effect (Section~\ref{sec:karp-flatt}). The browser over native time ratio stays flat
 in Chrome (1.16 to 1.20) and falls in Firefox from 1.36 at $N=1$ to 1.28 at
 $N=8$.
 
