@@ -149,9 +149,9 @@ CPU time on the 8 cores (twice the largest of 1638 pilot runs). None was.
 \begin{tikzpicture}[font=\scriptsize, node distance=2mm,
   box/.style={draw, rounded corners=1pt, align=center, inner sep=2pt,
     execute at begin node={\hyphenpenalty=10000\relax},
-    minimum height=7mm, text width=24.5mm, fill=gray!8},
-  wide/.style={box, text width=51.5mm},
-  full/.style={box, text width=78.5mm},
+    minimum height=7mm, text width=23.5mm, fill=gray!8},
+  wide/.style={box, text width=50.4mm},
+  full/.style={box, text width=77.3mm},
   arr/.style={-{Stealth[length=1.5mm]}}]
   % one source, one compiler
   \node[full] (src) {one Rust source (workloads, timed loop, checksum), Rayon 1.12.0\\
@@ -170,9 +170,9 @@ CPU time on the 8 cores (twice the largest of 1638 pilot runs). None was.
   % who calls the parallel region
   \node[box, below=4mm of llvm] (main) {process main thread};
   \node[box, below=4mm of v8] (page) {page main thread: isolation check, 3 s delay, POST};
-  \node[box, right=4mm of page, text width=22.5mm] (coord) {coordinating worker};
-  \node[box, below=4.5mm of main, fill=blue!10] (pool) {$N$ Rayon threads};
-  \node[wide, below=4.5mm of page.south west, anchor=north west, fill=blue!10]
+  \node[box, right=4mm of page, text width=20.2mm] (coord) {coordinating worker};
+  \node[box, below=7mm of main, fill=blue!10] (pool) {$N$ Rayon threads};
+  \node[box, text width=48mm, below=7mm of page.south west, anchor=north west, fill=blue!10]
     (wpool) {$N$ Rayon Web Workers on one shared WebAssembly memory
     (a \texttt{SharedArrayBuffer})};
   \draw[arr] (src.south -| nat.north) -- (nat.north);
@@ -185,8 +185,8 @@ CPU time on the 8 cores (twice the largest of 1638 pilot runs). None was.
   \draw[arr] (v8) -- (v8.south |- browser.north);
   \draw[arr] (sm) -- (sm.south |- browser.north);
   \draw[arr] (page) -- (coord);
-  \draw[arr] (main) -- node[right, font=\tiny] {each iteration} (pool);
-  \draw[arr] (coord.south) -- node[right, font=\tiny] {each iteration} (coord.south |- wpool.north);
+  \draw[arr] (main) -- node[right, align=left] {each\\iteration} (pool);
+  \draw[arr] (coord.south) -- node[left, align=right] {each\\iteration} (coord.south |- wpool.north);
 \end{tikzpicture}
 \caption{One source, three environments. Each iteration is started from
 outside the pool: natively by the main thread, in the browser by a worker,
@@ -208,8 +208,9 @@ for testing, which has no updater) and Firefox 158.0 (with its updater
 blocked), run \emph{headless} (with no window, where \emph{headful} would
 open one), with no automation framework.
 
-\paragraph{Threads and timing.} Each Web Worker runs on a thread of its
-own; wasm-bindgen-rayon starts $N$ of them on one shared WebAssembly
+\paragraph{Threads and timing.} Each Web Worker runs in parallel with the
+page, on an OS thread of its own in current browsers~\cite{mdnworkers};
+wasm-bindgen-rayon starts $N$ of them on one shared WebAssembly
 memory, a \texttt{SharedArrayBuffer}, which browsers give only to a
 \emph{cross-origin isolated} page; our local server makes it so with the
 Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy (COOP/COEP)
@@ -288,9 +289,10 @@ the workers fall asleep, so each timed pass includes a cold wake. That is a
 design choice: the target is one parallel call per user action after idle;
 regions back to back pay the warm entry of Section~\ref{sec:rq1}
 instead. Times come from the monotonic clock natively and
-from \texttt{performance.now()} in the browsers, at the resolution an
-isolated page gets (measured in every run: 5~µs in Chrome, 20~µs in
-Firefox); every median iteration is over 100 ticks. The campaign
+from \texttt{performance.now()} in the browsers, at the resolution of a
+cross-origin isolated page (the High Resolution Time specification allows
+5~µs at the finest~\cite{hrtime}; measured in every run: 5~µs in Chrome,
+20~µs in Firefox); every median iteration is over 100 ticks. The campaign
 ran 3 environments $\times$ ($N \in \{1,2,4,6,7,8\}$ for the filter and the
 two histograms at each $k$, plus the sequential references) $\times$ 30
 runs, 5310 runs in one random order whose seed is recorded, so that a slow
@@ -421,7 +423,7 @@ falls slowly and alike in the three environments: 0.98 at $N=2$, 0.93 to
 (exploratory, 95\% CI) Chrome's ratio stays between 0.985 and 0.998, all
 within [0.979, 1.006], and Firefox's is 1.00 up to $N=4$ and departs from
 $N=6$: 1.020 [1.009, 1.030], 1.036 [1.026, 1.045] at $N=7$. The local
-histogram stays between 0.94 and 1.06 everywhere; above 1 in Firefox at
+histogram's efficiency stays between 0.94 and 1.06 everywhere; above 1 in Firefox at
 $N=8$, with about a quarter fewer L2 misses per pixel, for a reason we do
 not know.
 
@@ -441,8 +443,9 @@ on an empty parallel loop) takes 195~µs natively, 405 in
 Chrome and 220 in Firefox (medians), 6, 11 and 5\% of a filter iteration here. When regions follow
 each other back to back, as in the small regions of
 Section~\ref{sec:extensions}, the workers are still awake and entering an
-empty region (\emph{warm}) costs 5~µs natively against 25 in Chrome and about 20 (one
-clock tick) in Firefox. A sleeping worker waits on a futex natively and on
+empty region (\emph{warm}, the back-to-back empty region timed in every
+run) costs 5~µs natively against 25 in Chrome and about 20 (one clock
+tick) in Firefox (medians over all runs). A sleeping worker waits on a futex natively and on
 \texttt{memory.atomic.wait32}, implemented by the engine, in WASM; whether
 that is why Chrome's wake costs about twice native's was not tested.
 
@@ -563,9 +566,8 @@ adds tell the same story (Table~\ref{tab:decomposition}).
 
 What threads add is not monotone in $N$ (Figure~\ref{fig:rq2}): at $k=1$
 the whole step happens at $N=2$; at $k=256$ both browsers dip at $N=4$
-(Chrome 0.34, Firefox 0.45) because the native time peaks there (640~ms,
-against 380 with one thread and 415 with eight), for a reason not
-explained, so the level at $N=8$ is one point on a curve that moves.
+(Chrome 0.34, Firefox 0.45) because the native time peaks there (640~ms),
+for a reason not explained: the level at $N=8$ is one point on a moving curve.
 
 \subsection{What explains the results}
 
@@ -623,25 +625,25 @@ Chrome executes them at a higher rate than native code, so its 1.24 cycles
 per pixel against 1.07 natively are only 1.17 times the native time; Firefox more slowly, 1.45 cycles, 1.36
 times.
 
-\paragraph{RQ1, eight threads.} The loss to the ideal, $T_8 - T_1/8$, is
-roughly a fixed cost per region plus a rise in cycles per pixel
-(Table~\ref{tab:budget}). The fixed part, the cold wake, is about half of
-native's loss and is paid in strong and weak scaling alike (natively $T_8$
-is 3.25 and 3.26~ms), so weak scaling, where the filter loses as much
-(Section~\ref{sec:extensions}), rules out only a serial part that grows
-with the input. From 1 to 8 threads the instructions per pixel stay the
+\paragraph{RQ1, eight threads.} Weak scaling, whose 8-thread cell is the
+strong one, loses as much as strong scaling (natively 456 against 424~µs,
+Section~\ref{sec:extensions}). A constant serial part paid at every $N$
+would lose nothing there, so it is ruled out; the loss is overhead that
+appears only with threads: the cold wake (1.3~µs natively at $N=1$, 195
+at $N=8$) and a rise in cycles per pixel (Table~\ref{tab:budget}). From 1
+to 8 threads the instructions per pixel stay the
 same, while the cycles per pixel rise by 8.5\% natively, 4.9\% in Chrome
 and 3.2\% in Firefox and the cache misses rise too, consistent with cores
 competing for memory. A pass reads and writes $2 \times 8192^2$ bytes
-(128~MiB): 41~GB/s natively at $N=8$ (write-allocate traffic not
-counted), and 50~GB/s with the 256-bit build below. The rise applied to
-$T_1/8$, plus the median cold wake, gives 240 plus 195~µs against 424
-measured natively, 123 plus 220 against 349 in Firefox, and 162 plus 405
-against 515 in Chrome: an approximate budget, not a decomposition, since
+(128~MiB): at least 41~GB/s natively at $N=8$ (the time includes the
+cold wake; write-allocate traffic not counted), and 50~GB/s with the
+256-bit build below. The rise applied to $T_1/8$, plus the median cold
+wake, roughly accounts for the measured loss (Table~\ref{tab:budget}): an
+approximate budget, not a decomposition, since
 the two parts come from separate measurements and the wake is taken on an
-empty region. Firefox's better scaling is consistent with its cycles
-rising least, as for a slower loop asking less of the memory; Chrome
-matches native, consistent with a loop that scales better and a wake that
+empty region. The browsers' cycles rise less than native's (Chrome's
+and Firefox's 95\% intervals overlap), as for slower loops asking less of
+the memory; Chrome still matches native, consistent with a wake that
 costs about twice as much.
 Builds that only change vectorization agree: without vector instructions
 the efficiency at $N=8$ is 0.97 to 0.98 in all three environments, and
@@ -678,15 +680,11 @@ the counter's line from another core before writing it (0.71 read HITMs
 per add, under 0.01 natively and in Firefox), taking it for writing from
 another core about half as often (0.52 RFO HITMs per add, against 1.04
 natively and 0.89 in Firefox), and spending 86 cycles of the 8 cores per
-add against 158 and 164. Both baseline compilers also beat native there
-(Table~\ref{tab:sequence}): V8's, with one \texttt{lock xadd}, takes
-270~ms and SpiderMonkey's 327, against 414. In the probe, the
-exchange-and-add behind the baseline compiler's alignment and bounds
-checks takes 349~ms against 415 for the locked add, while the checks alone
-gain little (402) and the exchange-and-add alone does not (437). Our
-leading hypothesis, not established, is that a slower increment requests
-each line less often, as in RQ1; the time at $k=256$ is not ordered by how
-fast one increment is.
+add against 158 and 164. Our leading hypothesis, not established, is that
+a slower increment requests each line less often, as in RQ1. Table~\ref{tab:sequence}
+is consistent with it: at $k=256$ the eight-thread times (210, 270, 327,
+393, 414~ms) run in the opposite order to the one-thread ones (412, 403,
+384, 380, 380), so a faster increment is not faster there.
 
 \subsection{Exploratory extensions}
 \label{sec:extensions}
@@ -695,7 +693,6 @@ Further campaigns on the same build and protocol bound the two answers;
 they are exploratory (95\% intervals, no correction).
 
 \emph{Atomics without sharing} (5400 runs): with private atomic counters per thread the
-
 histogram scales like the control, yet takes Chrome 1.85 times the native
 time at $k=1$: the code penalty without contention. With eight counters per
 cache line (false sharing), the atomic histogram at $k=256$ slows by 1.18
@@ -778,13 +775,13 @@ Firefox's warm entry at about one tick.
 and efficiency evolve with $N$ in WASM as natively. With a few milliseconds or
 less they do not, partly because entering a region costs the browsers more
 (25~µs in Chrome against 5). WASM costs about a third more instructions per pixel,
-which divides with the work. The loss at $N=8$ is roughly a fixed cost per
-region, the wake, plus cycles per pixel that rise as the cores compete for
-memory. The Karp-Flatt fraction~\cite{karp1990}
-$e = (1/S - 1/N)/(1 - 1/N)$ is nearly constant natively (0.018 at $N=2$,
-0.021 at $N=8$), which in Karp and Flatt's reading points to a serial,
-fixed part as in Amdahl's law~\cite{amdahl1967}; here that fits the wake.
-Weak scaling rules out only a serial part that grows with the input.
+which divides with the work. Amdahl's law~\cite{amdahl1967} would read the
+sub-linear speedup as a serial part; weak scaling rules out a constant one.
+The Karp-Flatt fraction~\cite{karp1990} $e = (1/S - 1/N)/(1 - 1/N)$ rises
+slightly natively, from 0.018 [0.017, 0.019] at $N=2$ to 0.021 [0.021,
+0.022] at $N=8$: an overhead that grows with the threads, which matches the
+two parts of Table~\ref{tab:budget}, the wake, absent at $N=1$, and the
+rise in cycles per pixel (240 of 424~µs natively).
 Firefox's higher speedup does not
 mean it runs threads better: relative speedup rewards slower code on a
 loop limited by memory.
@@ -806,7 +803,8 @@ atomics'' is a claim about one engine version on one architecture.
 
 \emph{Internal.} Thread placement is left to the kernel, and the browsers'
 own threads share the 8 cores with the workers, which natively do not.
-Idle C-states were left enabled (recorded, not controlled), so a cold wake
+Idle C-states were left enabled (recorded once per session on the prepared
+machine, not per run, and not controlled), so a cold wake
 after the 93~ms checksum may include leaving them. One P-core is degraded: on the machine as found, a test suite pinned to it
 crashed in 17 of 18 runs; on the prepared machine it passed 30 of 30, and
 by a rule fixed before that check it stays in the mask. 9 of the 30 native
@@ -821,7 +819,6 @@ campaigns went ahead, as decided before them.
 \emph{Construct.} Synchronization here is an atomic add on padded
 counters; mutexes and wait/notify were not measured. The planned RQ2
 measure is a level at
-
 $N=8$ that includes the one-thread code cost, and a ratio of ratios whose
 denominator, the local time, is 0.6 to 2.3\% of the atomic time; what the
 threads add (8 over 1, exploratory) answers RQ2 more directly. The lesson
