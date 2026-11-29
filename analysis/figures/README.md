@@ -12,7 +12,7 @@ matplotlib; `points.py` is plain data, so the tests run without it.
 | `panels.py` | A grid of panels, the line-and-band plot, reference lines and the common finish |
 | `campaign.py` | Speedup, efficiency, absolute ratio and RQ2 figures, and the paper's three: efficiency against N on one scale (filter and local histogram), the atomic histogram's speedup against N at every k, and the RQ2 effect exp(Δr) against N per browser, all drawn at their printed size |
 | `build_variants.py` | Extra: filter efficiency per SIMD build |
-| `cutoff.py` | Speedup against the image side, one panel per cutoff workload; with `paper`, at the paper's printed size with titles in words |
+| `cutoff.py` | Speedup against the image side, one panel per cutoff workload; with `paper`, at the paper's printed size with titles in words, a marker per N and longer legend samples, so that N = 4 and 8 stay apart in print |
 | `grain.py` | Time per pass against the grain, log-log, one panel per workload and size, adaptive split dashed; `sides` picks the paper's 8192^2 panels, in one row |
 | `spread.py` | Plain data of the distribution figure: the four panels and each environment's run values in ms |
 | `distributions.py` | Violins of the per-run medians, with median, interquartile box and every run as a dot (`distributions` command) |

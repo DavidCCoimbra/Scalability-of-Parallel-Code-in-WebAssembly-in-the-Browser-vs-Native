@@ -6,6 +6,7 @@ from analysis.configuration import Workload, workload_label
 from analysis.figures.pyplot import plt
 from analysis.figures.style import (
     COLORS,
+    LEGEND_HANDLE_LENGTH,
     LEGEND_SIZE,
     MARKER_SIZE,
     PAPER_FONT_SIZE,
@@ -20,6 +21,10 @@ from analysis.scaling.crossing import BREAK_EVEN_SPEEDUP
 from analysis.scaling.cutoff import CUTOFF_WORKLOADS, CutoffPoint, curves
 
 THREAD_STYLES = {2: ":", 4: "--", 8: "-"}
+# At print size a short dashed line reads as a solid one, so the paper's figure also gives each N
+# its own marker and longer legend samples.
+THREAD_MARKERS = {2: "v", 4: "s", 8: "o"}
+DEFAULT_MARKER = "o"
 SIDE_LOG_BASE = 2
 FIGURE_HEIGHT = 3.5
 LEGEND_WIDTH = 1.6
@@ -53,7 +58,7 @@ def draw(points: list[CutoffPoint], path: Path, size: tuple[float, float], paper
                 [point.side for point in curve],
                 [point.speedup for point in curve],
                 ls=THREAD_STYLES[threads],
-                marker="o",
+                marker=THREAD_MARKERS[threads] if paper else DEFAULT_MARKER,
                 ms=MARKER_SIZE,
                 color=COLORS[environment],
                 label=f"{environment} N={threads}",
@@ -67,7 +72,8 @@ def draw(points: list[CutoffPoint], path: Path, size: tuple[float, float], paper
     figure.supxlabel("image side (pixels, log scale)")
     figure.supylabel("speedup T1 / TN (same size)")
     handles, labels = axes[0].get_legend_handles_labels()
-    figure.legend(handles, labels, loc="outside right upper", fontsize=legend_size)
+    handle_length = LEGEND_HANDLE_LENGTH if paper else None
+    figure.legend(handles, labels, loc="outside right upper", fontsize=legend_size, handlelength=handle_length)
     path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(path)
     plt.close(figure)
