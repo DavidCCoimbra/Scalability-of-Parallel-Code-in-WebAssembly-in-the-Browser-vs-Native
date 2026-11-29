@@ -6,20 +6,24 @@ an i9-14900KF we ran 5310 independent runs of an image filter, which needs
 no synchronization, and of an image histogram whose counters are either
 shared atomics or private to each task, under four contention levels, and
 21\,840 more runs in nineteen exploratory campaigns on the same build. With
-tens of milliseconds of work per parallel loop, WASM threads scale like
-native code: at 8 threads Chrome's filter speedup is 0.996 times native's
-(99.5\% CI [0.987, 1.004]) and Firefox's 1.055 times [1.034, 1.072], while
-WASM takes 1.17 to 1.36 times the native time at any thread count; the
-engines run a third more instructions per pixel and differ in how fast they
-run them. With much less work per loop the browsers scale worse, because
-entering a parallel loop costs them more. Sharing counters costs Chrome up
-to 2.26 times as much as natively, mostly because V8's optimizing compiler
-turns an atomic add into a compare-and-swap loop: the cost is there with a
-single thread, mostly disappears with V8's other compiler, and a native
-program with the same loop reproduces it; eight threads multiply it by 1.2
-to 1.4 on 16 counters or fewer and reverse it on 256, for a reason not
-established. In Firefox the contrast is below 1, but it comes from a slower
-control: the time that sharing adds is the native one. This report is the
+tens of milliseconds of one-thread work per parallel loop, WASM threads
+scale within about 2\% of native code or better: at 8 threads Chrome's filter
+speedup is 0.996 times native's (99.5\% CI [0.987, 1.004]) and Firefox's
+1.055 times [1.034, 1.072], while WASM takes 1.17 to 1.36 times the native
+time at any thread count; the engines run a third more instructions per
+pixel and differ in how fast they run them. With much less work per loop
+the browsers scale worse, in Chrome consistent with a costlier entry into
+each loop. Relative to private counters, atomic counters cost Chrome up to
+2.26 times as much as natively. On one to four counters most of it is a
+one-thread cost, because V8's optimizing compiler turns an atomic add into
+a compare-and-swap loop: the cost mostly disappears with V8's other
+compiler, and a native program with the same loop reproduces it; eight
+threads multiply it by about 1.2 there (exploratory), by 1.38 on 16
+counters, where the threads make most of it, and reverse it on 256, for a reason not
+established. In Firefox the planned measure says sharing costs less than
+natively, mostly because its private-counter control is slower; an
+exploratory measure added after the data, the time sharing adds, is close to
+native's (point estimates within 5.5\%). This report is the
 long version of the paper: it gives every campaign, probe and pilot of the
 study, each decision with the number behind it, every result with its
 uncertainty, the problems of browser benchmarking that we met, and what
