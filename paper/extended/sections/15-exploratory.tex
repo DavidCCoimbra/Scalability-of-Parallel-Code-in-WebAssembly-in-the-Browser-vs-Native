@@ -92,6 +92,7 @@ a comparison of results.
 
 \clearpage
 \subsection{Weak scaling}
+\label{sec:weak}
 
 In strong scaling each thread gets $1/N$ of the work; in weak scaling the
 input grows with $N$. The campaign (1080 runs) used an image 8192 pixels
@@ -113,8 +114,17 @@ At eight threads the filter keeps 0.860 of its one-thread rate natively
 [0.858, 0.863], 0.851 in Chrome and 0.915 in Firefox; the local histogram
 0.993 to 0.997. These are the strong-scaling efficiencies (0.869, 0.865,
 0.917) within one to two points: the filter's loss is the same whether the
-work per thread shrinks or stays fixed, which fits a cost of sharing the
-memory and not a serial part. The browser over native time ratio stays flat
+work per thread shrinks or stays fixed. In time, natively, the weak filter
+at $N=8$ loses 456~\textmu s to its one-thread time against 424 in strong
+scaling. A serial part of constant time would lose nothing here, so this
+shows that a constant serial part is not the cause of the loss
+(Section~\ref{sec:karp-flatt}); it does not by itself say what the
+overhead is. One confound favours the weak
+one-thread run: its input (8192$\times$1024, 8~MiB in and 8~MiB out) fits
+the 36~MB cache while the strong one does not, and natively it takes
+21~\textmu s less than $T_1/8$ of strong scaling (2804 against
+2825~\textmu s); without the cache the weak loss would be about 435
+against 424~\textmu s. The browser over native time ratio stays flat
 in Chrome (1.16 to 1.20) and falls in Firefox from 1.36 at $N=1$ to 1.28 at
 $N=8$.
 
@@ -196,8 +206,10 @@ and $N$.}
   \node[anchor=west] at (2.0,0.6) {$W = NF$: half of $T_N$ is fork-join, efficiency 0.5};
 \end{tikzpicture}
 \caption{The fork-join model $T_N = W/N + F$. The work of a region divides
-by $N$; its fixed cost $F$ does not, and $F$ is six to ten times larger in
-the browsers.}
+by $N$; its fixed cost $F$ does not. In the calibration's warm
+\code{broadcast} $F$ is six to ten times larger in the browsers; on the
+ordinary parallel iterator it is shown larger for Chrome only, since
+Firefox's is one clock tick.}
 \Description{Two bars: a long bar of work with a small fork-join part, and a short bar where work and fork-join are equal.}
 \label{fig:forkjoin-model}
 \end{figure}
@@ -211,7 +223,10 @@ crosses 0.5 at a side of 613 natively and about 995 in both browsers for
 the filter (Table~\ref{tab:cutoff-estimates}): 125~\textmu s of sequential
 work natively, 396 in Chrome and 459 in Firefox. A region must hold about
 three to four times more work in a browser than natively before eight
-threads pay half of what they could.
+threads pay half of what they could. The smaller images also fit in the
+cache, so these thresholds mix the cost of entering a region with cache
+effects (below). Not explained: at side 4096 Chrome's filter dips at
+$N=8$, and every environment's at $N=4$ (Figure~\ref{fig:cutoff}).
 \item \emph{The fork-join model} (Figure~\ref{fig:forkjoin-model}). $T_N = W/N + F$, with $W$ the work of a
 region and $F$ the warm fork-join cost of these campaigns' calibration
 (10.8, 105 and 60~\textmu s), predicts efficiency 0.5 at $W = NF$: 86, 840
@@ -283,7 +298,8 @@ curve is shallow: one row per task costs 0.5\% to 1.7\% more than the best,
 and 1024 rows per task 7\% to 13\% more.
 \item \emph{The best grain is the same in the three environments}: 4 rows
 for the filter, 64 to 128~KB for the histogram. The browsers' fork-join is
-six to ten times native's, yet their best grain is not coarser, because
+six to ten times native's on the warm \code{broadcast} probe, yet their
+best grain is not coarser, because
 what a task pays is not the region's fork-join but the cost of one task:
 0.46~\textmu s natively, 0.60 in Chrome and 1.0 in Firefox for the
 histogram. The 100:1 rule lands in the flat region when applied to that
