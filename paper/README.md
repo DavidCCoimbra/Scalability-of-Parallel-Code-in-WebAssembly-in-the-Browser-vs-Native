@@ -1,6 +1,6 @@
 # paper
 
-The paper of the study, in the ACM `sigplan` template of the course (5 pages of content plus 2 of
+The paper of the study, in the ACM `sigplan` template of the course (8 pages of content plus 2 of
 references). Every number in it is from the build `measured/v3`.
 
 | Path | What it holds |
@@ -52,12 +52,29 @@ flowchart LR
 | In the paper | Source |
 |---|---|
 | Run counts, exclusions, order trend | `data/tables/campaign-v3/campaign-v3-quality.md` |
-| Speedup, efficiency (Figure 1) | `campaign-v3-scaling.csv`, `figures/campaign-efficiency-paper.pdf` |
-| Primary contrasts and their 99.5 % intervals (Table 1, RQ1) | `campaign-v3-contrasts.csv`, `campaign-v3-sensitivity.csv` (columns `primary_*`) |
-| Time over native (ABS rows), speedup ratio by thread count (RQ1 rows), the RQ2 effect at every N, N = 1 included (RQ2 rows, Table 1 and Figure 2) | `campaign-v3-contrasts.csv`, `figures/campaign-rq2-effect.pdf` |
+| Speedup, efficiency (Figure 2) | `campaign-v3-scaling.csv`, `figures/campaign-efficiency-paper.pdf` |
+| Speedup of the atomic histogram (Figure 4), its times at N = 1 and 8 | `campaign-v3-scaling.csv`, `figures/campaign-speedup-paper.pdf` |
+| Host, kernel, compiler, browser versions, order seed (Methodology) | every run's JSON in `data/raw/campaign-v3/` (`kernel`, `build.rustc`, `browserVersion`, `orderSeed`), `data/checks/core-check/host-prepared.json` (OS release), `bench/rust-toolchain.toml`, `bench/Cargo.lock`, `bench/Cargo.toml` (profile) |
+| Foreign CPU threshold | ADR 0051 |
+| The run (Figure 1) | ADR 0048 (start delay), `paper/extended/sections/08-harness.tex` |
+| Pilot decisions (Table 1) | ADR 0041 (image size, clock factor), 0043 (W), 0044 (thread counts), 0045 (mask), 0046 (headless), 0047 (runs), 0048 (start delay) |
+| Method of the counters of the loop alone and its check (2.77 against 2.75) | ADR 0090, ADR 0091, `data/tables/perf-loop-v3/perf-loop-v3-counters.csv` |
+| Method of the native probe | `data/probes/atomic-increment/README.md` |
+| The replication and its reporting rule | ADR 0084 |
+| The two factors and the time sharing adds (Table 3) | `campaign-v3-rq2-decomposition.csv` |
+| Loss budget at N = 8 (Table 5) | `simd-v3-variants.csv` (`center_ns`, `excess_ns`, baseline rows), `perf-loop-v3-rises.csv` (filter cycles), `campaign-v3-fork-join.csv` (filter, `par-iter`, `cold`) |
+| Firefox's slow last iteration (21 of 30 runs) | counted from `data/raw/campaign-v3/*-filter-noise-n8-*.csv` (measured iteration 9 over the run's median above 1.05), as in the extended report |
+| The dip at N = 6 and 7 | `campaign-v3-scaling.csv`, `data/tables/grain-threads-v3/grain-threads-v3-grains.csv`, ADR 0091 |
+| Retries, HITMs and cycles per add at k = 256; engine arms at k = 256 | `data/tables/perf-v3/perf-v3-retries.csv`, `perf-v3-counters.csv`, `data/tables/tier-v3/tier-v3-arms.csv` |
+| Small regions (Figure 5), single-call control | `figures/cutoff-speedup.pdf`, `cutoff-table.csv`, `cutoff-estimates.csv`, `cutoff-control-2048-v3-scaling.csv`, `cutoff-2048-v3-scaling.csv` |
+| Lessons for browser benchmarking | ADR 0041 (clocks), 0045 (Chrome outside the mask), 0048 (start-up work), 0071 (Firefox self-update) |
+| The degraded core and its share of the native runs | ADR 0085, `campaign-v3-core-split.csv` |
+| The gate | ADR 0087 |
+| Primary contrasts and their 99.5 % intervals (Table 2, RQ1) | `campaign-v3-contrasts.csv`, `campaign-v3-sensitivity.csv` (columns `primary_*`) |
+| Time over native (ABS rows), speedup ratio by thread count (RQ1 rows), the RQ2 effect at every N, N = 1 included (RQ2 rows, Table 2 and Figure 3) | `campaign-v3-contrasts.csv`, `figures/campaign-rq2-effect.pdf` |
 | The previous build's two filter contrasts, quoted in the threats | ADR 0079, ADR 0095 |
 | The analysis plan's date and the later addition of the rank test | ADR 0037 |
-| What the threads add to the RQ2 effect (Table 1, last column) | `campaign-v3-rq2-threads.csv` |
+| What the threads add to the RQ2 effect (Table 2, last column) | `campaign-v3-rq2-threads.csv` |
 | The two factors of the RQ2 ratio and the time added by sharing | `campaign-v3-rq2-decomposition.csv` |
 | Firefox's filter contrast with the mean of a run's iterations | `campaign-v3-sensitivity.csv` (`summary_mean_*`) |
 | Time lost to the ideal per SIMD variant, bytes moved per second | `data/tables/simd-v3/simd-v3-variants.csv` (`excess_ns`, `center_ns`) |
@@ -68,8 +85,8 @@ flowchart LR
 | Line transfers per update at k = 256 (HITMs) | `data/tables/perf-v3/perf-v3-counters.csv` (`rfo_hitm`, `read_hitm`, `cycles`) |
 | Engine flags of the compiler campaign | `harness/campaigns/tier-v3.json` |
 | Karp-Flatt | `campaign-v3-karp-flatt.csv` |
-| Engine arms (Table 2, engine rows) | `data/tables/tier-v3/tier-v3-arms.csv`, ADR 0089 |
-| Native probe (Table 2, probe rows) | `data/probes/atomic-increment/README.md` |
+| Engine arms (Table 4, engine rows) | `data/tables/tier-v3/tier-v3-arms.csv`, ADR 0089 |
+| Native probe (Table 4, probe rows) | `data/probes/atomic-increment/README.md` |
 | Increment sequences, instructions per pixel of the listings | `data/probes/engine-code/README.md` |
 | Retries per add, time against line transfers | `data/tables/perf-v3/perf-v3-retries.csv`, ADR 0091 |
 | Counters of the loop alone (in the text of 4.3) | `data/tables/perf-loop-v3/`, ADR 0090, ADR 0091 |

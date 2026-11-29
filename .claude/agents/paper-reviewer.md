@@ -1,6 +1,6 @@
 ---
 name: paper-reviewer
-description: Reviews paper/final/paper.tex against the review criteria below and the 5 + 2 page limit, and checks that figures are referenced and numbers match the data. Reports what is missing; never writes paper text.
+description: Reviews paper/final/paper.tex against the review criteria below and the 8 + 2 page limit, and checks that figures are referenced and numbers match the data. Reports what is missing; never writes paper text.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -33,7 +33,7 @@ Also check, and report under a separate heading:
 
 - **Page limit.** If a compiled PDF exists in `paper/pdf/`, count its pages
   with `pdfinfo` and say where the body ends and the references start
-  (5 pages of content, 2 of references).
+  (8 pages of content, 2 of references).
 - **Figures and tables.** Every `\label` of a figure or table is referenced
   with `\ref` in the text.
 - **Numbers.** Every number in the abstract, results and discussion
