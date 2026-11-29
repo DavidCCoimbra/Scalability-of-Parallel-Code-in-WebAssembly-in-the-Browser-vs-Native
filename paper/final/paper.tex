@@ -34,9 +34,9 @@
 \begin{abstract}
 Does the same parallel Rust/Rayon code scale the same way natively and as
 WebAssembly (WASM) with threads in Chrome and Firefox, and how much does
-synchronization between threads change the answer? On 8 dedicated cores we
-ran 5310 independent runs of an image filter, which needs no
-synchronization, and of an image histogram whose counters are either shared
+synchronization between threads change the answer? On 8 cores, in a main
+campaign of 5310 runs, we measured an image filter, which needs no
+synchronization, and an image histogram whose counters are either shared
 atomics or private to each task. With tens of milliseconds of work per
 parallel region, the filter's speedup at 8 threads is within 1.3\% of
 native's in Chrome (0.996 times, 99.5\% CI [0.987, 1.004]) and 1.055 times
@@ -44,14 +44,15 @@ native's in Firefox [1.034, 1.072], consistent with its slower code asking
 less of memory, while WASM takes 1.17 to 1.36 times the native time at any
 thread count. With much less work per region the
 browsers scale worse, partly because entering a region costs them more.
-Sharing counters costs Chrome up to 2.26 times as much as natively, mostly
-because V8's optimizing compiler turns an atomic add into a compare-and-swap
-loop: the cost is there with a single thread, mostly disappears with V8's
-other compiler, and a native program with the same loop reproduces its
-one-thread cost. In Firefox the planned measure is below 1 in three of four
-cases, mostly because its private-counter version is slower; the time that
-sharing adds, a measure added after that result, is within 5.5\% of the
-native one.
+Sharing counters costs Chrome up to 2.26 times as much as natively; on one
+to four counters mostly because V8's optimizing compiler turns an atomic
+add into a compare-and-swap loop: the cost is there with a single thread,
+mostly disappears with V8's other compiler, and a native program with the
+same loop reproduces its one-thread cost. In Firefox the planned measure
+says sharing costs less than natively in three of four cases, mostly
+because its private-counter version is slower; an exploratory measure
+added after the data, the time that sharing adds, suggests it is within
+5.5\% of native's.
 \end{abstract}
 
 \keywords{WebAssembly, multithreading, scalability, synchronization, atomics, performance evaluation}
@@ -81,15 +82,15 @@ widens that gap. We ask:
 \noindent We compare one Rust source, built with the same compiler and
 flags, natively and in two browser engines, under an analysis plan fixed
 before the measurements; we separate the cost of shared atomics from the
-input and from the code a single thread runs; we test the explanations
-of what we find; and we report the problems that measuring in browsers
-raised, as lessons for benchmarkers. The data, the design decisions and a longer report are in
-the repository~\cite{repo}.
+input and from the one-thread code, test our explanations, and report the
+problems of measuring in browsers. Data, decisions and a longer report are
+in the repository~\cite{repo}.
 
 \section{Background and Related Work}
 
 \emph{WASM threads} are Web Workers that share one memory. Rayon, a Rust
-library whose idle threads steal tasks from busy ones, runs on them. A
+library whose idle threads steal tasks from busy ones (work
+stealing~\cite{blumofe1999}), runs on them. A
 \emph{parallel region} is one Rayon parallel loop, here one pass over an
 image; entering it wakes the worker threads and leaving it waits for them
 (the \emph{fork-join}). $T_N$ is the time with $N$ threads; the relative
@@ -115,7 +116,12 @@ S{\'a}nchez-Artigas and Bohoyo-Bengoetxea~\cite{sanchez2025} (allocator and
 atomics overheads in WASM multithreading) measure runtimes outside the
 browser; we compare two browser engines on one module. Schweizer et
 al.~\cite{schweizer2015} showed that atomic operations on x86 cost about the
-same whatever their semantics and are bound by cache-line transfers.
+same whatever their semantics and are bound by cache-line transfers, and
+David et al.~\cite{david2013}, across several many-core platforms, that
+how synchronization scales depends mostly on the hardware; we hold the
+hardware fixed and vary the engine. Browsers coarsened
+\texttt{performance.now()} against timing attacks~\cite{schwarz2017}; we
+size every timed sample to that resolution.
 Closest to us, Kyriakou and Tselikas~\cite{kyriakou2022} measured Rust as
 WASM in Chromium delivering 93.5\% of the performance of the equivalent
 Node.js implementation single-threaded and 67.9\% multithreaded. We add a sweep of thread counts
@@ -164,7 +170,7 @@ CPU time on the 8 cores (twice the largest of 1638 pilot runs). None was.
   % who calls the parallel region
   \node[box, below=4mm of llvm] (main) {process main thread};
   \node[box, below=4mm of v8] (page) {page main thread: isolation check, 3 s delay, POST};
-  \node[box, right=of page] (coord) {coordinating worker};
+  \node[box, right=4mm of page, text width=22.5mm] (coord) {coordinating worker};
   \node[box, below=4.5mm of main, fill=blue!10] (pool) {$N$ Rayon threads};
   \node[wide, below=4.5mm of page.south west, anchor=north west, fill=blue!10]
     (wpool) {$N$ Rayon Web Workers on one shared WebAssembly memory
@@ -184,7 +190,8 @@ CPU time on the 8 cores (twice the largest of 1638 pilot runs). None was.
 \end{tikzpicture}
 \caption{One source, three environments. Each iteration is started from
 outside the pool: natively by the main thread, in the browser by a worker,
-because the page's main thread may not block in \texttt{Atomics.wait}.}
+because the page's main thread may not block in \texttt{Atomics.wait}
+(JavaScript's wait on a shared-memory location).}
 \Description{One Rust source and one compiler give an x86-64 binary and a wasm32 module; the binary runs as LLVM machine code, the module in V8 (Liftoff then TurboFan) and SpiderMonkey (baseline, then optimizing: Ion). Natively the main thread starts each iteration on N Rayon threads; in the browser the page starts a coordinating worker, which starts each iteration on N Rayon Web Workers sharing one WebAssembly memory.}
 \label{fig:build}
 \end{figure}
@@ -203,9 +210,10 @@ open one), with no automation framework.
 
 \paragraph{Threads and timing.} Each Web Worker runs on a thread of its
 own; wasm-bindgen-rayon starts $N$ of them on one shared WebAssembly
-memory, a \texttt{SharedArrayBuffer}, which a browser gives only to a page
-made \emph{cross-origin isolated} by the COOP/COEP headers of our local
-server. In both environments the benchmark is called from outside the pool
+memory, a \texttt{SharedArrayBuffer}, which browsers give only to a
+\emph{cross-origin isolated} page; our local server makes it so with the
+Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy (COOP/COEP)
+headers. In both environments the benchmark is called from outside the pool
 (Figure~\ref{fig:build}), so $N$ counts the Rayon threads. The clock is
 read inside the module around the timed work, so the call from JavaScript
 into WASM is not timed.
@@ -216,10 +224,10 @@ with identical results: \emph{atomic}, 256 shared 64-bit counters, each
 padded to 128 bytes so that no two share a cache line or the neighbouring
 line the prefetcher fetches with it; and \emph{local}, the share-nothing
 control, with counters private to each task and merged at the end, inside
-the timed region. Both hand Rayon the image as 64~KB chunks (the filter:
+the timed region. Both hand Rayon the image as 64~KiB chunks (the filter:
 rows), which its \emph{adaptive split} groups into tasks, dividing the work
 into halves as idle threads steal it. Inputs are
-8192$\times$8192 images of 8-bit pixels, 64~MB each,
+8192$\times$8192 images of 8-bit pixels, 64~MiB each,
 larger than the cache; the histogram's pixels take $k \in \{1,4,16,256\}$
 values at random. At $k=1$ all threads update one counter; at $k=256$ they
 rarely update the same counter at once, but almost every update moves a
@@ -246,8 +254,8 @@ checksum of its output, equal in every environment.
   \node[box, below=4mm of launch] (warm) {$W$ warm-up iterations};
   \node[box, right=of warm, fill=blue!10] (meas) {10 measured iterations; run value: their median};
   \node[box, right=of meas] (post) {CSV POSTed to the local server, which sends COOP/COEP (native: to files)};
-  \node[below=1.5mm of meas, draw, dashed, align=center, inner sep=2pt, text width=78.5mm]
-    (iter) {one iteration: wake the sleeping workers and make one pass over the
+  \node[draw, dashed, align=center, inner sep=2pt, text width=78.5mm, anchor=north]
+    (iter) at ($(meas.south |- post.south)+(0,-3mm)$) {one iteration: wake the sleeping workers and make one pass over the
     image (\emph{timed}), then the checksum of the output on one thread
     (\emph{untimed})};
   % after the run
@@ -260,7 +268,9 @@ checksum of its output, equal in every environment.
   \draw[arr] (launch) -- (fresh); \draw[arr] (fresh) -- (pool);
   \draw[wrap] (pool.south) -- ++(0,-1.5mm) -| (warm.north);
   \draw[arr] (warm) -- (meas); \draw[arr] (meas) -- (post);
+  \draw[dashed] (meas.south) -- (meas.south |- iter.north);
   \draw[arr] (run.south -| ctx.north) -- (ctx.north);
+
   \draw[arr] (ctx) -- (valid); \draw[arr] (valid) -- (ana);
 \end{tikzpicture}
 \caption{The campaign; the dashed box is one run, the same in the three
@@ -274,7 +284,10 @@ the wake calibration.}
 run is the unit of analysis~\cite{georges2007,kalibera2013}: iterations
 inside a run share its start-up and are not independent. Figure~\ref{fig:run}
 shows a run; the checksum between iterations (93~ms for the filter) lets
-the workers fall asleep. Times come from the monotonic clock natively and
+the workers fall asleep, so each timed pass includes a cold wake. That is a
+design choice: the target is one parallel call per user action after idle;
+regions back to back pay the warm entry of Section~\ref{sec:rq1}
+instead. Times come from the monotonic clock natively and
 from \texttt{performance.now()} in the browsers, at the resolution an
 isolated page gets (measured in every run: 5~µs in Chrome, 20~µs in
 Firefox); every median iteration is over 100 ticks. The campaign
@@ -300,7 +313,7 @@ At least 100 ticks & Caps the rounding of one timed sample at 1\% \\
 $W$ per workload & 1.5 times the longest warm-up seen in runs of 100 iterations, at least 5, the same in every environment \\
 $N$ = 1, 2, 4, 6, 7, 8 & 6 and 7 show where a knee at the last threads would start \\
 8 P-cores & With the E-cores added, 5 of 6 cells at $N=8$ were 3 to 19\% slower, and the native and Chrome cells more variable \\
-Headless & Headful over headless within 0.3\% in four cells at $N=8$ (95\% CI within 1.2\%) \\
+Headless & Headful over headless within 0.3\% in four cells at $N=8$ (95\% CI within 1.2\%), by a rule fixed before (CI including 1, ratio within 2\%) \\
 3 s start delay & Without it, Firefox's local histogram at $N=8$ took 5.89~ms against 4.46 and was bursty in 3 of 10 runs; 6~s moved no median by over 1.3\% \\
 30 runs per cell & 99.5\% half-widths under 1\% for RQ1 and 1.1 to 7.5\% for RQ2 \\
 \bottomrule
@@ -313,10 +326,11 @@ were fixed from pilot runs on the same machine before the first campaign
 clocks; the warm-up $W$ is 15 iterations for the filter, 5 for the atomic
 histogram and 71, 21, 15 and 15 for the local one at $k=1$, 4, 16 and 256,
 the 71 because Firefox's local histogram at $k=1$ ran about 15\% slower
-for its first 26 to 47 iterations at $N=8$. A \emph{knee} is a drop of the
+for its first 26 to 47 iterations at $N=8$; a few of its first measured
+iterations stay slow, which moves its run value by about 0.1\%
+(Section~\ref{sec:threats}). A \emph{knee} is a drop of the
 speedup away from native's at the last thread counts; a \emph{bursty} run
-has some iterations far slower than the rest. Headless was chosen by a rule
-fixed before its pilot (95\% interval including 1, ratio within 2\%).
+has some iterations far slower than the rest.
 
 \paragraph{Secondary experiments.} Three experiments test explanations of
 the main results; each explanation and its test were written down after
@@ -341,8 +355,7 @@ pass count is confounded with their order. (iii) A \emph{native probe}: a
 C program counts into the benchmark's padded counters on its input, with
 1 or 8 threads, each pinned to one P-core and given one slice of the
 image; only the instructions of one increment change between its
-sequences. Each cell is measured over 10 passes after 2 warm-up passes,
-in one session.
+sequences.
 
 \paragraph{Analysis.} A \emph{configuration}, or \emph{cell}, is one
 environment, workload, $k$ and $N$. Its centre is the geometric mean of its
@@ -370,8 +383,9 @@ decisions are the same in the second and the third. The third was measured
 with the second's results known, so it is a replication, not a blind
 experiment; its reporting rule, fixed before any of its runs, read only
 counts of runs, never a time or a contrast. A rank test
-(Mann-Whitney~\cite{mann1947} on per-run ratios, each run paired with the
-run of the same repetition index in the other cell, with Cliff's
+(Mann-Whitney~\cite{mann1947} on per-run ratios, which needs one ratio per
+run of each cell, so each run is paired with the run of the same
+repetition index in the other cell, an arbitrary pairing; with Cliff's
 $\delta$~\cite{cliff1993}), added after the first results, and the mean
 instead of the median of a run check the ten decisions ($|\delta| \ge 0.74$
 for the eight rejected, 0.24 and 0.06 for the two others; of 1000 random
@@ -390,12 +404,13 @@ ideal).}
 \label{fig:efficiency}
 \end{figure*}
 
-Filter runs are tight: the interquartile range is at most 3.5\% of the
-median; the atomic histogram at $k=1$ with 8 threads spreads most (12 to
-20\%). Eight of the ten primary contrasts are rejected, and the checks
-agree on all ten.
+The interquartile range of the runs is at most 3.5\% of the median for
+the filter and 12 to 20\% for the atomic histogram at $k=1$, $N=8$. Eight
+of the ten primary contrasts are rejected; the checks agree on all ten.
+
 
 \subsection{RQ1: scaling without synchronization}
+\label{sec:rq1}
 
 Figure~\ref{fig:efficiency} shows how efficiency evolves. The filter's
 falls slowly and alike in the three environments: 0.98 at $N=2$, 0.93 to
@@ -406,13 +421,15 @@ falls slowly and alike in the three environments: 0.98 at $N=2$, 0.93 to
 (exploratory, 95\% CI) Chrome's ratio stays between 0.985 and 0.998, all
 within [0.979, 1.006], and Firefox's is 1.00 up to $N=4$ and departs from
 $N=6$: 1.020 [1.009, 1.030], 1.036 [1.026, 1.045] at $N=7$. The local
-histogram stays between 0.94 and 1.06 everywhere; its efficiency above 1
-in Firefox at $N=8$ is consistent with about a quarter fewer L2 misses per
-pixel with 8 threads, by a mechanism we do not know.
+histogram stays between 0.94 and 1.06 everywhere; above 1 in Firefox at
+$N=8$, with about a quarter fewer L2 misses per pixel, for a reason we do
+not know.
+
 
 On one thread WASM is slower: the filter takes 1.17 times the native time
 in Chrome and 1.36 in Firefox, and the ratio does not grow with $N$ (1.18
-and 1.29 at $N=8$). WASM costs time, not scalability. Firefox's advantage
+and 1.29 at $N=8$). With this much work per region, WASM costs time, not
+scalability. Firefox's advantage
 is smaller against sequential code (1.04) and with the mean of a run's
 iterations (1.037), because its tenth iteration is often slow: over 5\%
 above the run's median in 21 of 30 runs at $N=8$, against 1 natively and
@@ -425,11 +442,13 @@ Chrome and 220 in Firefox (medians), 6, 11 and 5\% of a filter iteration here. W
 each other back to back, as in the small regions of
 Section~\ref{sec:extensions}, the workers are still awake and entering an
 empty region (\emph{warm}) costs 5~µs natively against 25 in Chrome and about 20 (one
-clock tick) in Firefox.
+clock tick) in Firefox. A sleeping worker waits on a futex natively and on
+\texttt{memory.atomic.wait32}, implemented by the engine, in WASM; whether
+that is why Chrome's wake costs about twice native's was not tested.
 
 The local histogram's efficiency dips at $N=6$ and 7 and recovers at 8 in
 every environment (natively at $k=16$: 0.956, 0.952 and 0.983). Fixed task
-sizes (1080 runs) did not remove it (natively, tasks of 256~KB: 4.99~ms at
+sizes (1080 runs) did not remove it (natively, tasks of 256~KiB: 4.99~ms at
 $N=6$, against 4.98 with the adaptive split); it is not explained.
 
 \subsection{RQ2: the effect of synchronization}
@@ -439,7 +458,7 @@ $N=6$, against 4.98 with the adaptive split); it is not explained.
 \includegraphics[width=\textwidth]{../figures/campaign-speedup-paper.pdf}
 \Description{Speedup of the atomic histogram against thread count at k = 1, 4, 16 and 256, one line per environment; every line stays at or below 1 except at k = 256, where Chrome rises to about 2 and Firefox stays near 1.}
 \caption{Speedup $T_1/T_N$ of the atomic histogram (geometric means of 30
-runs; bands: 95\% CI; dashed: 1, no gain from the threads). Shared
+runs; 95\% CI bands, narrower than the markers; dashed: 1, no gain from the threads). Shared
 counters do not scale in any environment; only at $k=256$ does any
 environment gain: Chrome up to 1.96, Firefox up to 1.03 at $N=4$.}
 \label{fig:atomic}
@@ -484,11 +503,10 @@ sharing costs the same as natively).}
 Sharing is expensive everywhere: at $N=8$ and $k=1$ the atomic histogram
 takes 44 times the control's time natively. It does not scale in any
 environment (Figure~\ref{fig:atomic}): at $k \le 16$ its speedup at $N=8$
-is 0.36 to 0.70, that is, eight threads are slower than one. Natively it
-takes 380~ms on one thread at every $k$ and 856, 864 and 544~ms on eight
-at $k=1$, 4 and 16, where the control takes 3.6 to 19.5~ms. At $k=256$ the native atomic
-histogram does not speed up at all (380~ms with one thread, 415 with
-eight): every update moves a line between cores. Table~\ref{tab:rq2} and
+is 0.36 to 0.70, that is, eight threads are slower than one (natively
+380~ms on one thread and 544 to 864 on eight, where the control takes 3.6
+to 19.5~ms). At $k=256$ the native atomic histogram does not speed up at
+all (415~ms on eight): every update moves a line between cores. Table~\ref{tab:rq2} and
 Figure~\ref{fig:rq2} show how much more sharing costs in a browser.
 
 \emph{Firefox.} Three of its four primary contrasts are rejected, all
@@ -496,11 +514,9 @@ below 1 (0.97, 0.83 and 0.80): by the plan's measure sharing costs Firefox
 less than native. The effect is already there with one thread and comes
 mostly from the control: Firefox's local histogram is 1.27 times slower
 than native's at $k \ge 16$ with one thread (1.2 with 8), while its atomic
-times are close to the native ones. Measured as the time sharing adds
-(atomic minus local), Firefox is within 5.5\% of native at every $k$. We
-added that measure after the planned one gave values below 1: for Firefox
-the answer to RQ2 is no by this exploratory measure, and ``slightly less
-than native'' by the planned one.
+times are close to the native ones. The time sharing adds (atomic minus
+local), an exploratory measure we added after the planned one gave values
+below 1, puts Firefox within 5.5\% of native at every $k$.
 
 \begin{table}[t]
 \caption{The two factors of the RQ2 effect at $N=8$: the atomic time and the
@@ -533,7 +549,7 @@ effect is a ratio of ratios, $(A_b/A_n)/(L_b/L_n)$: at $N=8$ the local
 kernel takes 0.6 to 2.3\% of the atomic time natively, yet its own gap between
 environments divides the effect with full weight. Firefox's atomic times
 are within 5.2\% of native's at every $k$, and its effect below 1 at
-$k \ge 16$ is its slower control (1.21 and 1.19 times native).
+$k \ge 16$ comes mostly from its slower control (1.21 and 1.19 times native).
 
 \emph{Chrome.} At $N=8$ sharing costs Chrome 2.26, 1.77 and 1.42 times as
 much as natively at $k=1$, 4 and 16, and 0.42 times as much at $k=256$.
@@ -541,18 +557,15 @@ The effect at $N=8$ is the effect with one thread times what 8 threads add
 (Table~\ref{tab:rq2}). With one thread, where nothing contends, it is
 already 1.89 and 1.45 at $k=1$ and 4: there most of the penalty is the
 code, not the threads. Eight threads multiply it by 1.2 to 1.4 at
-$k \le 16$ and by 0.47 at $k=256$. In absolute terms
-(Table~\ref{tab:decomposition}) Chrome's atomic histogram takes 2.21,
-1.91 and 1.78 times the native time at $k \le 16$ and 0.51 times at
-$k=256$, while its local one is within 0.98 to 1.25 of native; the time
-sharing adds tells the same story.
+$k \le 16$ and by 0.47 at $k=256$. Absolute times and the time sharing
+adds tell the same story (Table~\ref{tab:decomposition}).
+
 
 What threads add is not monotone in $N$ (Figure~\ref{fig:rq2}): at $k=1$
 the whole step happens at $N=2$; at $k=256$ both browsers dip at $N=4$
-(Chrome 0.34, Firefox 0.45), because the native time peaks there: 380~ms
-with one thread, 401 with two, 640 with four and 415 with eight. Why native
-code is slowest at four threads is not explained, so the level at $N=8$
-that the primary contrasts use is one point on a curve that moves.
+(Chrome 0.34, Firefox 0.45) because the native time peaks there (640~ms,
+against 380 with one thread and 415 with eight), for a reason not
+explained, so the level at $N=8$ is one point on a curve that moves.
 
 \subsection{What explains the results}
 
@@ -594,6 +607,7 @@ Native & \texttt{lock inc} & 380 & 857 & 380 & 414 \\
 Firefox opt. & \texttt{lock add} & 380 & 874 & 380 & 393 \\
 Chrome opt. & compare-and-swap loop & \textbf{698} & \textbf{1823} & \textbf{412} & \textbf{210} \\
 Chrome base. & \texttt{lock xadd} & 419 & 898 & 403 & 270 \\
+Firefox base. & not read & 411 & 897 & 384 & 327 \\
 \midrule
 Probe & \texttt{lock inc} & 380 & 976 & 380 & 415 \\
 Probe & compare-and-swap loop & \textbf{677} & \textbf{2132} & \textbf{408} & \textbf{240} \\
@@ -609,32 +623,37 @@ Chrome executes them at a higher rate than native code, so its 1.24 cycles
 per pixel against 1.07 natively are only 1.17 times the native time; Firefox more slowly, 1.45 cycles, 1.36
 times.
 
-\paragraph{RQ1, eight threads.} The filter loses the same whether the work
-per thread shrinks or stays fixed: with weak scaling
-(Section~\ref{sec:extensions}) its efficiency at $N=8$ is within 1.4 points
-of the strong-scaling one in every environment. That fits a cost of
-sharing the memory, not a serial part. The counters agree: from 1 to 8
-threads the instructions per pixel stay the same, while the cycles per
-pixel rise by 8.5\% natively, 4.9\% in Chrome and 3.2\% in Firefox, and the
-cache misses rise too. A pass reads and writes $2 \times 8192^2$ bytes
-(134~MB): 41~GB/s natively at $N=8$ (write-allocate traffic not counted),
-and 50~GB/s with the 256-bit build below. The rise applied to $T_1/8$,
-plus the median cold wake, roughly accounts for the measured loss to the
-ideal, $T_8 - T_1/8$ (Table~\ref{tab:budget}): 240 plus 195~µs against
-424 natively, 123 plus 220 against 349 in Firefox, and 162 plus 405
-against 515 in Chrome. The two parts come from separate measurements and
-the wake is taken on an empty region, so this is an approximate budget,
-not a decomposition. Firefox scales better because its cycles rise least, consistent
-with a slower loop asking less of the memory; Chrome matches native
-because its loop scales better while its wake costs about twice as much.
+\paragraph{RQ1, eight threads.} The loss to the ideal, $T_8 - T_1/8$, is
+roughly a fixed cost per region plus a rise in cycles per pixel
+(Table~\ref{tab:budget}). The fixed part, the cold wake, is about half of
+native's loss and is paid in strong and weak scaling alike (natively $T_8$
+is 3.25 and 3.26~ms), so weak scaling, where the filter loses as much
+(Section~\ref{sec:extensions}), rules out only a serial part that grows
+with the input. From 1 to 8 threads the instructions per pixel stay the
+same, while the cycles per pixel rise by 8.5\% natively, 4.9\% in Chrome
+and 3.2\% in Firefox and the cache misses rise too, consistent with cores
+competing for memory. A pass reads and writes $2 \times 8192^2$ bytes
+(128~MiB): 41~GB/s natively at $N=8$ (write-allocate traffic not
+counted), and 50~GB/s with the 256-bit build below. The rise applied to
+$T_1/8$, plus the median cold wake, gives 240 plus 195~µs against 424
+measured natively, 123 plus 220 against 349 in Firefox, and 162 plus 405
+against 515 in Chrome: an approximate budget, not a decomposition, since
+the two parts come from separate measurements and the wake is taken on an
+empty region. Firefox's better scaling is consistent with its cycles
+rising least, as for a slower loop asking less of the memory; Chrome
+matches native, consistent with a loop that scales better and a wake that
+costs about twice as much.
 Builds that only change vectorization agree: without vector instructions
 the efficiency at $N=8$ is 0.97 to 0.98 in all three environments, and
 with native 256-bit ones (AVX2) it falls to 0.72.
 
 \paragraph{RQ2, the code.} We read the machine code of the increment of a
-shared counter (Table~\ref{tab:sequence}). LLVM and SpiderMonkey emit one
-locked add. V8's optimizing compiler emits a compare-and-swap loop: load
-the counter, add one, and write only if it did not change; V8's baseline
+shared counter (Table~\ref{tab:sequence}): V8's from the code dump it
+writes for \texttt{perf}, SpiderMonkey's optimizing code from the memory
+pages a sampled process ran; SpiderMonkey's baseline code was not read.
+LLVM and SpiderMonkey emit one locked add. V8's optimizing compiler
+(TurboFan, as V8 labels it) emits a compare-and-swap loop: load the
+counter, add one, and write only if it did not change; V8's baseline
 compiler emits one locked exchange-and-add (\texttt{lock xadd}).
 
 \paragraph{RQ2, two interventions.} First, a campaign of 2100 runs forced
@@ -653,31 +672,30 @@ almost none natively or in Firefox; that is the size of the step from one
 thread to eight. Each compare-and-swap attempt is one locked load, so the
 locked loads per add above the one-thread count are retries: 0.242 [0.225,
 0.259] in Chrome against 0.001 natively and 0.002 in Firefox, which runs
-the same module on the same thread pool. Why Chrome is faster at $k=256$ is not established. Its
-loop reads the counter's line with a plain load, which can be issued early
-and overlap with other increments, while a locked add takes its line one
-transfer at a time; the counters agree with this. At $k=256$ with 8
-threads Chrome reads the counter's line from another core before writing
-it (0.71 read HITMs per add, under 0.01 natively and in Firefox), takes it
-for writing from another core about half as often (0.52 RFO HITMs per add,
-against 1.04 natively and 0.89 in Firefox), and spends 86 cycles of the 8
-cores per add against 158 and 164. But V8's baseline
-compiler, with a single \texttt{lock xadd} and no plain load, also beats
-native there (270 against 414~ms), and so does Firefox's baseline compiler
-(327 against 414~ms natively and 393 with its optimizing compiler). In the
-probe, the exchange-and-add behind the baseline compiler's alignment and
-bounds checks takes 349~ms against 415 for the locked add, while the checks
-alone gain little (402) and the exchange-and-add alone does not (437). So a slower loop that simply asks for
-lines less often, as in RQ1, is an equally good explanation, and the time
-at $k=256$ is not ordered by how fast one increment is.
+the same module on the same thread pool. Why Chrome is faster at $k=256$
+is not established. With 8 threads there the counters show Chrome reading
+the counter's line from another core before writing it (0.71 read HITMs
+per add, under 0.01 natively and in Firefox), taking it for writing from
+another core about half as often (0.52 RFO HITMs per add, against 1.04
+natively and 0.89 in Firefox), and spending 86 cycles of the 8 cores per
+add against 158 and 164. Both baseline compilers also beat native there
+(Table~\ref{tab:sequence}): V8's, with one \texttt{lock xadd}, takes
+270~ms and SpiderMonkey's 327, against 414. In the probe, the
+exchange-and-add behind the baseline compiler's alignment and bounds
+checks takes 349~ms against 415 for the locked add, while the checks alone
+gain little (402) and the exchange-and-add alone does not (437). Our
+leading hypothesis, not established, is that a slower increment requests
+each line less often, as in RQ1; the time at $k=256$ is not ordered by how
+fast one increment is.
 
 \subsection{Exploratory extensions}
 \label{sec:extensions}
 
-Further campaigns on the same build and protocol bound how far the two
-answers reach. They are exploratory: 95\% intervals and no correction.
+Further campaigns on the same build and protocol bound the two answers;
+they are exploratory (95\% intervals, no correction).
 
-\emph{Atomics without sharing} (a campaign of 5400 runs): with private atomic counters per thread the
+\emph{Atomics without sharing} (5400 runs): with private atomic counters per thread the
+
 histogram scales like the control, yet takes Chrome 1.85 times the native
 time at $k=1$: the code penalty without contention. With eight counters per
 cache line (false sharing), the atomic histogram at $k=256$ slows by 1.18
@@ -689,16 +707,11 @@ in Chrome and 459 in Firefox. The smaller images also fit in the cache, so
 these thresholds mix the cost of entering a region with cache effects. A
 sample repeats the pass $(8192/\text{side})^2$ times, to stay over 100
 clock ticks, so sizes are compared only through speedups
-(Figure~\ref{fig:cutoff}).
- No size reached \emph{break-even}, a speedup
-of 1: even at 512$^2$ eight threads give the filter 3.4 natively and 1.9 in
-the browsers. Before eight threads pay half of what they could, a region of
-the filter needs about three to four times more work in a browser than
-natively (3.2 in Chrome, 3.7 in Firefox), and one of the local histogram
-about twice as much (1.8 and 2.0). These sizes are
-lower bounds for a single call: in a native control with one pass per
-sample, the filter at 2048$^2$ on eight threads takes 330~µs per call
-against 192 per pass when passes follow each other. Not explained: at side
+(Figure~\ref{fig:cutoff}). Before eight threads pay half of what they
+could, a region of the filter needs about three to four times more work in
+a browser than natively, and one of the local histogram about twice as
+much. These sizes are lower bounds for a single call (natively at
+2048$^2$ and $N=8$, 330~µs per call against 192 per pass). Not explained: at side
 4096 Chrome's filter dips at $N=8$ (6.07, against 6.53 at 2048 and 6.91 at
 8192), and every environment's dips at $N=4$.
 
@@ -707,68 +720,57 @@ against 192 per pass when passes follow each other. Not explained: at side
 \includegraphics[width=\textwidth]{../figures/cutoff-speedup-paper.pdf}
 \Description{Speedup against image side from 512 to 8192 for the filter and the local histogram at k = 256, one line per environment and thread count.}
 \caption{Small regions: speedup $T_1/T_N$ at each image side, per
-environment (colour) and $N$ (line style and marker); each timed sample
+environment (colour and marker) and $N$ (line style); each timed sample
 repeats the pass so that it lasts over 100 clock ticks; geometric means of
-30 runs.}
+30 runs, 95\% CI bands.}
 \label{fig:cutoff}
 \end{figure*}
 
-\emph{Task size} (5400 runs at $N=8$, at 1024$^2$ and 8192$^2$): with every
-task of a region given a fixed size, its \emph{grain}, from one row or
-1~KB up to one task per thread, the best grain is not coarser in the
-browsers. At 8192$^2$ it is 4 rows for the filter everywhere and 64 to
-128~KB for the local histogram, whose tasks cost 0.46~µs natively, 0.60 in
-Chrome and 1.0 in Firefox. The adaptive split is within 3\% of the best
-fixed grain at 8192$^2$.
+\emph{Task size} (5400 runs at $N=8$): with every task given a fixed
+size, from one row or 1~KiB up to one task per thread, the best size is not
+coarser in the browsers (at 8192$^2$, 4 rows for the filter everywhere, 64
+to 128~KiB for the local histogram), and the adaptive split is within 3\%
+of the best.
 
 \emph{Weak scaling} (1080 runs): the input grows with $N$ (8192 pixels
 wide, $1024N$ rows high) so that each thread keeps the same work. At $N=8$
 the filter keeps 0.860 of its one-thread rate natively, 0.851 in Chrome and
 0.915 in Firefox, against a strong-scaling efficiency of 0.869, 0.865 and
-0.917, and the local histogram 0.993 to 0.997.
+0.917, and the local histogram 0.993 to 0.997. The one-thread weak input
+(8192$\times$1024, 8~MiB in and 8~MiB out) fits the 36~MB cache while the
+strong one does not, a confound of this comparison.
 
-\emph{E-cores} (900 runs): with 12 E-cores added to the mask and $N$ up to
-20, the filter's speedup grows from 6.46 at eight threads to 8.01 natively,
-6.55 to 7.62 in Chrome and 7.02 to 8.62 in Firefox: the three use the
-slower cores alike; which core runs which thread was not controlled.
+\emph{E-cores} (900 runs): with 12 E-cores added and $N$ up to 20, the three
+environments use the slower cores alike (filter speedup at $N=20$: 8.01,
+7.62 and 8.62); thread placement was not controlled.
 
 \section{Lessons for Browser Benchmarking}
 \label{sec:lessons}
 
-A browser is not a process that waits to be measured: it moves itself,
-starts work of its own and updates itself. Four problems met in pilots and
-earlier campaigns could each have been read as a property of an engine had
-they gone unnoticed.
+Four problems met in pilots and earlier campaigns could each have been
+read as a property of an engine.
 
-\emph{Chrome escaped the core mask.} During a pilot, a sampler of the CPUs
-that each thread may use showed Chrome's browser process on the E-cores.
-Chrome asks the desktop session, over its message bus, for a systemd scope
-(a group of processes that the kernel confines together) of its own,
-outside the run's scope and mask; its renderer, the process that runs the
-page and its WASM, stayed on the P-cores. Firefox's processes all stayed
-inside, so the two browsers were not confined alike. The browsers
-now get no session bus, and every run counts its processes outside its
-scope and is rejected with any. A process-level mask is a request that a
-process can undo.
+\emph{Chrome escaped the core mask.} A sampler of each thread's allowed
+CPUs showed Chrome's browser process on the E-cores: Chrome asks the
+desktop session, over its message bus, for a systemd scope (a group of
+processes the kernel confines together) of its own, outside the run's
+scope and mask; its renderer, which runs the page and its WASM, stayed on
+the P-cores, as did all of Firefox. The browsers now get no session bus,
+and a run with any process outside its scope is rejected.
 
-\emph{The pinned Firefox updated itself.} The profile setting that turns
-updates off does not stop the update at the next start: during
-exploratory campaigns of the second build Firefox 158.0 replaced itself
-with 160.0, and strict validation rejected all 2640 affected runs, which
-were repeated. Only an enterprise policy stops the updater; a campaign now
-refuses to start with another version.
+\emph{The pinned Firefox updated itself} despite the profile setting:
+158.0 became 160.0 during earlier campaigns, and strict validation
+rejected the 2640 affected runs, which were repeated. Only an enterprise
+policy stops the updater.
 
-\emph{Firefox was still starting up.} With a fresh profile the page starts
-while the browser still does start-up work in the same mask: short
+\emph{Firefox was still starting up} with a fresh profile: short
 iterations at eight threads were 1.32 times slower and bursty, with a knee
-at seven and eight threads. A 3~s delay removed the bursts, and with it no
-browser showed a knee.
+at seven and eight threads, until a 3~s delay; with it no browser showed a
+knee.
 
-\emph{The clocks are coarse.} The ticks of \texttt{performance.now()} set
-the image size (every timed sample is over 100 ticks), forced the
+\emph{The clocks are coarse.} Their ticks set the image size, forced the
 small-region campaigns to repeat a pass inside each sample, and leave
-Firefox's warm cost of entering an empty region at about one tick, whose
-median reads 0 below eight threads.
+Firefox's warm entry at about one tick.
 
 \section{Discussion}
 
@@ -776,33 +778,36 @@ median reads 0 below eight threads.
 and efficiency evolve with $N$ in WASM as natively. With a few milliseconds or
 less they do not, partly because entering a region costs the browsers more
 (25~µs in Chrome against 5). WASM costs about a third more instructions per pixel,
-which divides with the work. Amdahl's law~\cite{amdahl1967} would read the
-sub-linear speedup as a serial part; the weak-scaling result argues
-against one, since the filter loses as much when the work per thread stays
-fixed. The Karp-Flatt fraction~\cite{karp1990}
+which divides with the work. The loss at $N=8$ is roughly a fixed cost per
+region, the wake, plus cycles per pixel that rise as the cores compete for
+memory. The Karp-Flatt fraction~\cite{karp1990}
 $e = (1/S - 1/N)/(1 - 1/N)$ is nearly constant natively (0.018 at $N=2$,
-0.021 at $N=8$), so on its own it cannot tell a small serial part from an
-overhead that grows with the threads. Firefox's higher speedup does not
+0.021 at $N=8$), which in Karp and Flatt's reading points to a serial,
+fixed part as in Amdahl's law~\cite{amdahl1967}; here that fits the wake.
+Weak scaling rules out only a serial part that grows with the input.
+Firefox's higher speedup does not
 mean it runs threads better: relative speedup rewards slower code on a
 loop limited by memory.
 
 \emph{RQ2.} By the plan's measure, sharing costs Firefox slightly less
-than native, but only because its control is slower; the time sharing adds,
-a measure we added after seeing this, is the native one. In Chrome the
+than native, mostly because its control is slower; the time sharing adds,
+a measure we added after seeing this, is within 5.5\% of the native one.
+In Chrome the
 effect has two parts. One has no threads
 in it, and on few counters it is the larger: the instruction sequence V8
 chooses for an atomic add. Memory order is not the reason: WASM atomics
 are sequentially consistent, but on x86 a locked add is the same
-instruction for any order. The part due to threads, what RQ2 asks about
-(an exploratory measure), multiplies the effect by 1.2 to 1.4 on 16
-counters or fewer and by 0.47 on 256. A claim about ``WASM atomics'' is therefore a claim about one engine
-version on one architecture.
+instruction for any order. The part due to threads (exploratory) is 1.2
+to 1.4 on 16 counters or fewer and 0.47 on 256. A claim about ``WASM
+atomics'' is a claim about one engine version on one architecture.
 
 \section{Threats to Validity}
+\label{sec:threats}
 
 \emph{Internal.} Thread placement is left to the kernel, and the browsers'
 own threads share the 8 cores with the workers, which natively do not.
-One P-core is degraded: on the machine as found, a test suite pinned to it
+Idle C-states were left enabled (recorded, not controlled), so a cold wake
+after the 93~ms checksum may include leaving them. One P-core is degraded: on the machine as found, a test suite pinned to it
 crashed in 17 of 18 runs; on the prepared machine it passed 30 of 30, and
 by a rule fixed before that check it stays in the mask. 9 of the 30 native
 one-thread filter runs ran mostly on it, their median 1.0003 times the
@@ -812,14 +817,23 @@ the main one, failed one criterion both times: Firefox's local histogram at
 $k=1$, $N=8$ has slow early iterations (first three over last three, 1.052
 and 1.077, limit 5\%), which move its run value by about 0.1\%; the
 campaigns went ahead, as decided before them.
+
 \emph{Construct.} Synchronization here is an atomic add on padded
-counters; mutexes and wait/notify, where browsers differ most from an
-operating system, were not measured. The primary RQ2 contrasts are levels
-at $N=8$; the part due to threads is exploratory. Relative speedup favours
-slower code, so absolute times accompany it. \emph{External.} One machine,
-two compute kernels, two pinned browser versions, and native code held to
-128-bit vectors. \emph{Conclusion.} The intervals cover variation between
-runs of one build in one session, not between builds or reboots. A
+counters; mutexes and wait/notify were not measured. The planned RQ2
+measure is a level at
+
+$N=8$ that includes the one-thread code cost, and a ratio of ratios whose
+denominator, the local time, is 0.6 to 2.3\% of the atomic time; what the
+threads add (8 over 1, exploratory) answers RQ2 more directly. The lesson
+for design: plan the contrast on the change with $N$, with a control whose
+own gap between environments cannot dominate the ratio.
+
+\emph{External.} One machine, two compute kernels, two pinned browser
+versions, and native code held to 128-bit vectors.
+
+\emph{Conclusion.} The intervals cover variation between runs of one build
+in one session, not between builds or reboots, and a percentile bootstrap
+on 30 runs can under-cover; no BCa or permutation check was run. A
 non-rejection bounds a difference, it does not prove equality, and a
 rejection can be small (Firefox at $k=4$: 0.97). The explanations are
 exploratory.
@@ -830,9 +844,10 @@ With tens of milliseconds of work per parallel region, the same Rust/Rayon
 code scales in the browser as natively, and WASM costs a factor in time
 that does not grow with the threads; with much less work the browsers
 scale worse. Sharing counters costs Chrome up to 2.26 times as much as
-natively, mostly through the code V8 emits for an atomic add. In Firefox
-the planned measure is below 1 only because of a slower control, and the
-time sharing adds, an exploratory measure, is within 5.5\% of native's.
+natively, on one to four counters mostly through the code V8 emits for an
+atomic add. In Firefox the planned measure says sharing costs less than
+natively, mostly because of a slower control; an exploratory measure added
+after the data suggests the time sharing adds is within 5.5\% of native's.
 
 \paragraph{Use of AI} Written with Claude (Anthropic) from the project's
 data and design decisions.
