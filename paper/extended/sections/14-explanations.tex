@@ -21,13 +21,13 @@ prediction. \emph{Open}: not explained.}
 \toprule
 \# & What is seen & Hypothesis & Tested by & Outcome \\
 \midrule
-1 & The filter's efficiency is 0.87 at $N=8$ natively and in Chrome & At eight threads the filter is bound by memory, not by the cores & Counters of the loop, SIMD builds, image sizes & Consistent, for about half of the loss natively; the cold wake is the other half \\
+1 & The filter's efficiency is 0.87 at $N=8$ natively and in Chrome & At eight threads the cores compete for memory & Counters of the loop, SIMD builds, image sizes & Consistent, for about half of the loss natively; the cold wake is the other half \\
 2 & Firefox's filter scales better (0.917) with a slower thread & Slower code per thread asks less of the shared memory & The same three, and the engine arms & Supported \\
 3 & At $N=1$ the filter takes 1.36 times the native time in Firefox, 1.17 in Chrome & The engines' code for the same WASM is longer or slower & Counters of the loop, the machine code & Answered as far as counters go: a third more instructions \\
 4 & The local histogram's efficiency dips at $N=6$ and 7 & Rayon splits in powers of two, which loads six or seven threads unevenly & Fixed grains at $N=6$, 7, 8 & Not supported; open \\
 5 & The local histogram's speedup passes 8 in Firefox & One thread pays for cache misses that eight do not & Counters of the loop & Supported \\
 6 & With one thread, Chrome's atomic time depends on $k$; native and Firefox do not & V8's optimizing compiler emits a load and a compare-and-swap, a chain through memory & Engine arms, machine code, native probe & Answered \\
-7 & At $k=256$, $N=8$ Chrome's atomic histogram is twice as fast as native & The same sequence changes how eight cores contend for 256 lines & Engine arms, native probe & Direction reproduced by the probe; not established, two candidate explanations \\
+7 & At $k=256$, $N=8$ Chrome's atomic histogram is twice as fast as native & The same sequence changes how eight cores contend for 256 lines & Engine arms, native probe & Direction reproduced by the probe; not established; leading hypothesis: the spacing between locked operations \\
 8 & Firefox's RQ2 ratio is under 1 at $k=16$ and 256 & It comes from the denominator: its local histogram is slower & The two factors of the ratio, the effect with one thread & Shown: the control is 1.27 times slower with one thread, where the effect is already 0.79 \\
 9 & The atomic cells at $k=1$ fall on several time levels & The levels are states of contention that differ from run to run & Counters per run & Supported \\
 \bottomrule
@@ -219,7 +219,10 @@ compare-and-swap attempt is a locked load, so locked loads per add above
 the one-thread count are retries. At $k=1$ with eight threads Chrome makes
 0.242 more per add (95\% CI [0.225, 0.259]) against 0.001 natively and
 0.002 in Firefox, which runs the same WASM module and the same pool: about
-one add in four is retried. Chrome also reads the contended line from
+one add in four is retried. That matches the step from one thread to
+eight in size: about 1.24 attempts per add against an RQ2 effect that eight
+threads multiply by 1.20 at $k=1$ (Table~\ref{tab:rq2-threads});
+consistent, not tested. Chrome also reads the contended line from
 another core before writing it (0.30 read HITMs per add at $k=1$, 0.71 at
 $k=256$; under 0.01 elsewhere), which the load of its sequence explains.
 At $k=256$ Chrome needs the line for writing from another core 0.52 times
@@ -233,26 +236,37 @@ takes 86 cycles per add against 158 and 164.
 native atomic histogram does not speed up at all (380~ms with one thread,
 415 with eight), while Chrome's takes 210. The probe's prediction held (240
 against 415~ms with the compare-and-swap); the tier campaign's held only in
-part. Two explanations fit the data, and nothing here chooses between them.
-\begin{itemize}[leftmargin=1.5em]
-\item \emph{A plain load first.} V8's loop reads the counter's line with an
-ordinary load before its \code{lock cmpxchg}. A plain load can be issued
-early and overlap with other increments in flight, while a locked add
-takes its line one transfer at a time. The counters agree with this:
-Chrome reads the contended line from another core before writing it (0.71
-read HITMs per add at $k=256$, under 0.01 natively and in Firefox), needs
-it for writing half as often as native code (0.52 against 1.04 RFO HITMs
-per add) and takes 86 cycles per add against 158.
-\item \emph{A lower rate of requests.} V8's baseline compiler emits a
-single \code{lock xadd}, with no plain load, and also beats native there
-(270 against 414~ms); so does Firefox's baseline compiler (327 against
-393~ms with its optimizing one). In the probe the exchange-and-add behind
-an alignment and a bounds check takes 349~ms, while the checks alone
-(402~ms) and the exchange-and-add alone (437~ms) do not gain. A slower loop
-that simply asks for lines less often, as in RQ1, explains these as well.
-\end{itemize}
-So at $k=256$ with eight threads the time is not ordered by how fast one
-increment is. The prediction for the baseline arm, that it would lose the
+part. Why Chrome is faster there is not established.
+
+\emph{What the counters show.} With eight threads at $k=256$ Chrome reads
+the counter's line from another core before writing it (0.71 read HITMs
+per add, under 0.01 natively and in Firefox), takes it for writing from
+another core about half as often (0.52 RFO HITMs per add, against 1.04
+natively and 0.89 in Firefox), and spends 86 cycles of the eight cores per
+add against 158 and 164. Added up, Chrome's requests meet a line modified
+in another core more often per add (1.23 HITMs, against 1.04 natively and
+0.90 in Firefox), in about half the time. So the counters do not support a
+lower rate of line requests as the reason.
+
+\emph{A mechanism that does not hold.} An earlier reading of these
+counters was that V8's plain load can be issued early and overlap with
+other increments in flight, while a locked add takes its line one transfer
+at a time. It does not hold: on x86 a locked instruction is a full fence,
+so a later load cannot be performed before an earlier locked operation of
+the same thread completes. The reading is withdrawn.
+
+\emph{The leading hypothesis, not established}, is the spacing between
+one thread's locked operations: a slower increment loop does more unlocked
+work between them. The observation it rests on is
+Table~\ref{tab:tier} and the probe: at $k=256$ the eight-thread times of
+the five codes (Chrome optimizing 210, Chrome baseline 270, Firefox
+baseline 327, Firefox optimizing 393, native 414~ms) run in the opposite
+order to their one-thread times (412, 403, 384, 380 and 380~ms), so a
+faster increment is not faster there. V8's baseline compiler, a single
+\code{lock xadd} behind an alignment and a bounds check with no plain
+load, also beats native (270 against 414~ms). Nothing
+here varies the spacing by itself, which a test of the hypothesis would
+need. The prediction for the baseline arm, that it would lose the
 advantage, failed in part and is kept as such (question 7).
 
 \paragraph{Limits of the probe.} Each thread has a fixed slice and a fixed
@@ -318,8 +332,8 @@ for 1.23 and 1.31 times the cycles at $k=256$.
 \subsection{RQ1: why the filter does not reach 8, and why Firefox comes closer}
 
 \paragraph{Question 1: consistent with cores competing for memory.} The
-prediction for a loop bound by memory at eight threads was: the same instructions per pixel as with one
-thread, more cache misses, and about 1.15 times the cycles (the inverse of
+prediction, if the cores compete for memory at eight threads, was: the
+same instructions per pixel as with one thread, more cache misses, and about 1.15 times the cycles (the inverse of
 the efficiency). The first two hold (Table~\ref{tab:counters-loop-rises}): from
 one to eight threads the instructions per pixel change by under 1\% in the
 three environments and the last-level misses rise by 1.43, 1.47 and 1.25
@@ -328,14 +342,23 @@ own work per pixel explains about half of the lost efficiency. The rest is
 time in which a core is not running the loop at all, which a counter of
 cycles does not see; the cold wake of each iteration (195~\textmu s
 natively) is of that size, and with it the two parts roughly account for
-the loss (Section~\ref{sec:forkjoin}). Each pass reads 64~MB and writes
-64~MB, so the rise is consistent with cores competing for memory; no
-experiment here intervenes on the memory itself.
+the loss (Section~\ref{sec:forkjoin}). Each pass reads and writes
+$2 \times 8192^2$ bytes (128~MiB): at $N=8$ the native filter moves at
+least 41~GB/s (cold wake included, write-allocate not counted), 61\% of
+the memory's theoretical peak of 67.2~GB/s (Section~\ref{sec:platform}),
+and the AVX2 build below 50~GB/s (74\%). Counting write-allocate (the
+output's lines read before they are written), the native pass would be
+about 92\% of the peak and the AVX2 one above it, so part of the output
+must stay in the cache between passes; the DRAM traffic itself was not
+measured. The rise is consistent with cores
+competing for memory, not a measured limit: no experiment here intervenes
+on the memory itself.
 
 \paragraph{Question 2: a slower loop asks less.} The rise of the cycles
 from one to eight threads is smaller in Firefox than natively, 1.032
 [1.012, 1.054] against 1.085 [1.076, 1.093], the intervals apart, and its
-last-level misses rise less. Two other sources agree.
+last-level misses rise less; Chrome's, 1.049 [1.029, 1.071], is also below
+native's, and its interval overlaps Firefox's. Two other sources agree.
 
 \input{tables/simd}
 
@@ -422,8 +445,9 @@ on eight cores was not tested (question 4).
 
 In the counters campaign the atomic histogram at $k=1$ with eight threads
 spreads over 25\% to 32\% between its fastest and slowest run, and a run's
-time follows its own count of contended line transfers: Spearman's $\rho$
-between the time and the lines taken for writing from another core is
+time follows its own count of contended requests: Spearman's $\rho$
+between the time and the requests for ownership that met a line modified
+in another core (RFO HITMs) is
 $+0.94$ in Chrome, $+0.63$ natively and $+0.56$ in Firefox; in Chrome it is
 also $+0.92$ with the compare-and-swap attempts. At $k=256$ the runs are
 within 1\% and there is nothing to follow. The levels are states of

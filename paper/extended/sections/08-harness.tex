@@ -60,8 +60,14 @@ parallel iterator (ordinary optional parallelism); each probe is timed warm
 (back to back, workers spinning) and cold (after a pause at least as long
 as the workload's checksum, so the workers are asleep, as they are before a
 measured iteration). Then come $W$ warm-up iterations and 10 measured
-ones. In each iteration only \code{run} is between the two clock reads.
-Every iteration is called from outside the pool, natively from the main
+ones. In each iteration only \code{run} is between the two clock reads,
+which are taken inside the module, so the call from JavaScript into WASM is
+not timed. The single-threaded checksum between two iterations (93~ms for
+the filter) lets the workers fall asleep, so every timed pass includes a
+cold wake. That is a design choice, not an accident of the harness: the
+target is one parallel call per user action after idle; regions that
+follow each other back to back pay the warm entry instead
+(Section~\ref{sec:forkjoin}). Every iteration is called from outside the pool, natively from the main
 thread and in WASM from the coordinating worker, as an application calls a
 parallel library. The memory size (the native resident set, the WASM linear
 memory) is recorded before the warm-up, before the first measured iteration
@@ -76,7 +82,54 @@ with the context of Section~\ref{sec:platform}. The run identifier is not
 stored in the rows; the analysis joins it, so a file cannot be filed under
 the wrong run.
 
-\paragraph{The orchestrator.} A campaign is a JSON specification holding
+\begin{figure}[tbp]
+\centering
+\resizebox{0.78\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, node distance=2mm,
+  box/.style={draw, rounded corners=1pt, align=center, inner sep=2pt,
+    execute at begin node={\hyphenpenalty=10000\relax},
+    minimum height=8mm, text width=24.5mm, fill=gray!8},
+  arr/.style={-{Stealth[length=1.5mm]}},
+  wrap/.style={arr, rounded corners=1pt}]
+  % the campaign
+  \node[box] (spec) {campaign spec: every configuration $\times$ 30 runs};
+  \node[box, right=of spec] (order) {one order shuffled with a recorded seed};
+  \node[box, right=of order] (check) {machine state and browser versions checked, else no start};
+  % one run
+  \node[box, below=4mm of spec] (launch) {launch in a scope of its own, masked to the 8 P-cores};
+  \node[box, right=of launch] (fresh) {fresh process, or browser: fresh profile, config in the URL};
+  \node[box, right=of fresh] (pool) {input, $N$ threads, wake timed on empty parallel loops};
+  \node[box, below=4mm of launch] (warm) {$W$ warm-up iterations};
+  \node[box, right=of warm, fill=blue!10] (meas) {10 measured iterations; run value: their median};
+  \node[box, right=of meas] (post) {CSV POSTed to the local server, which sends COOP/COEP (native: to files)};
+  \node[draw, dashed, align=center, inner sep=2pt, text width=78.5mm, anchor=north]
+    (iter) at ($(meas.south |- post.south)+(0,-3mm)$) {one iteration: wake the sleeping workers and make one pass over the
+    image (\emph{timed}), then the checksum of the output on one thread
+    (\emph{untimed})};
+  % after the run
+  \node[box, below=3mm of iter.south -| warm.north, anchor=north] (ctx) {context: host state, versions, build hashes, other processes' CPU time};
+  \node[box, right=of ctx] (valid) {checksums equal; strict validation; others' CPU $\le$ 0.25~s};
+  \node[box, right=of valid] (ana) {median per run, geometric mean of 30, bootstrap, Holm};
+  \node[draw, dashed, rounded corners=1pt, inner sep=1.2mm, fit=(launch)(fresh)(pool)(warm)(meas)(post)(iter)] (run) {};
+  \draw[arr] (spec) -- (order); \draw[arr] (order) -- (check);
+  \draw[wrap] (check.south) -- ++(0,-1.3mm) -| (launch.north);
+  \draw[arr] (launch) -- (fresh); \draw[arr] (fresh) -- (pool);
+  \draw[wrap] (pool.south) -- ++(0,-1.5mm) -| (warm.north);
+  \draw[arr] (warm) -- (meas); \draw[arr] (meas) -- (post);
+  \draw[dashed] (meas.south) -- (meas.south |- iter.north);
+  \draw[arr] (run.south -| ctx.north) -- (ctx.north);
+
+  \draw[arr] (ctx) -- (valid); \draw[arr] (valid) -- (ana);
+\end{tikzpicture}}
+\caption{The campaign; the dashed box is one run,
+the same in the three environments. The analysis uses the measured
+iterations and, separately, the timed wakes.}
+\Description{Three boxes for the campaign (spec, seeded order, machine check), a dashed box for one run (launch in a masked scope, fresh process or browser, input and threads with the wake calibration, warm-up, ten measured iterations, results posted), with a dashed note describing one iteration, and three boxes after the run: stored context, validation and analysis.}
+\label{fig:campaign}
+\end{figure}
+
+\paragraph{The orchestrator.} Figure~\ref{fig:campaign} shows a campaign
+from its specification to the analysis. A campaign is a JSON specification holding
 every parameter: environments, workloads with their input, $k$ and warm-up,
 thread counts, repetitions, image size, iterations, calibration samples,
 masks, start delay and timeout. Unknown keys are rejected. The orchestrator
@@ -131,7 +184,10 @@ of ten iterations, which one or two slow ones do not move: it is 1.000 to
 decision, recorded before the main campaign started: the campaigns go ahead
 with every parameter unchanged, the gate stays recorded as failed on one
 criterion in one cell, and the cell is declared with its measured effect of
-about 0.1\%. Changing the measurement after seeing data (dropping the first
+about 0.1\%. For the research questions: the cell is the control of the
+primary RQ2 contrast of Firefox at $k=1$, and 0.1\% is far less than the
+width of that contrast's 99.5\% interval (0.957 to 1.067); no RQ1 cell is involved.
+Changing the measurement after seeing data (dropping the first
 iterations, lengthening the warm-up) was the alternative rejected. The tier
 campaign later showed that these slow iterations come with the optimizing
 compiler's code (27 of 30 runs as shipped and with the optimizing compiler

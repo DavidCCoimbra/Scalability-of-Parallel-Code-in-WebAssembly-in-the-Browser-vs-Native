@@ -1,7 +1,63 @@
 \section{Builds}
 \label{sec:builds}
 
-\paragraph{One source, one compiler, one profile.} The crate is compiled by
+\begin{figure}[tbp]
+\centering
+\resizebox{0.78\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, node distance=2mm,
+  box/.style={draw, rounded corners=1pt, align=center, inner sep=2pt,
+    execute at begin node={\hyphenpenalty=10000\relax},
+    minimum height=7mm, text width=23.5mm, fill=gray!8},
+  wide/.style={box, text width=50.4mm},
+  full/.style={box, text width=77.3mm},
+  arr/.style={-{Stealth[length=1.5mm]}}]
+  % one source, one compiler
+  \node[full] (src) {one Rust source (workloads, timed loop, checksum), Rayon 1.12.0\\
+    rustc \texttt{nightly-2026-10-03}, both targets: fat LTO, 1 codegen unit};
+  % two artifacts
+  \node[box, below=3mm of src.south west, anchor=north west] (nat)
+    {x86-64 binary,\\SSE2 baseline};
+  \node[wide, right=of nat] (wasm) {wasm32 module: \texttt{+atomics},
+    \texttt{+bulk-memory}, \texttt{+mutable-globals}, \texttt{+simd128};
+    std rebuilt (\texttt{-Z build-std}); glue: wasm-bindgen 0.2.129,
+    wasm-bindgen-rayon 1.3.0};
+  % how each environment turns it into machine code
+  \node[box, minimum height=10mm, anchor=north] (llvm) at ($(nat.south |- wasm.south)+(0,-3mm)$) {machine code\\from LLVM};
+  \node[box, right=of llvm, minimum height=10mm] (v8) {Chrome 155, V8:\\Liftoff,\\then TurboFan};
+  \node[box, right=of v8, minimum height=10mm] (sm) {Firefox 158,\\SpiderMonkey:\\baseline, then\\optimizing (Ion)};
+  % who calls the parallel region
+  \node[box, below=4mm of llvm] (main) {process main thread};
+  \node[box, below=4mm of v8] (page) {page main thread: isolation check, 3 s delay, POST};
+  \node[box, right=4mm of page, text width=20.2mm] (coord) {coordinating worker};
+  \node[box, below=7mm of main, fill=blue!10] (pool) {$N$ Rayon threads};
+  \node[box, text width=48mm, below=7mm of page.south west, anchor=north west, fill=blue!10]
+    (wpool) {$N$ Rayon Web Workers on one shared WebAssembly memory
+    (a \texttt{SharedArrayBuffer})};
+  \draw[arr] (src.south -| nat.north) -- (nat.north);
+  \draw[arr] (src.south -| wasm.north) -- (wasm.north);
+  \draw[arr] (nat) -- (llvm);
+  \draw[arr] (wasm.south -| v8.north) -- (v8.north);
+  \draw[arr] (wasm.south -| sm.north) -- (sm.north);
+  \draw[arr] (llvm) -- (main);
+  \node[draw, dashed, rounded corners=1pt, inner sep=1.2mm, fit=(page)(coord)(wpool)] (browser) {};
+  \draw[arr] (v8) -- (v8.south |- browser.north);
+  \draw[arr] (sm) -- (sm.south |- browser.north);
+  \draw[arr] (page) -- (coord);
+  \draw[arr] (main) -- node[right, align=left] {each\\iteration} (pool);
+  \draw[arr] (coord.south) -- node[left, align=right] {each\\iteration} (coord.south |- wpool.north);
+\end{tikzpicture}}
+\caption{One source, three environments. Each
+iteration is started from outside the pool: natively by the main thread, in
+the browser by a worker, because the page's main thread may not block in
+\code{Atomics.wait} (JavaScript's wait on a shared-memory location).
+Liftoff and TurboFan are V8's baseline and optimizing compilers; Ion is
+SpiderMonkey's optimizing compiler.}
+\Description{One Rust source and one compiler give an x86-64 binary and a wasm32 module; the binary runs as LLVM machine code, the module in V8 (Liftoff then TurboFan) and SpiderMonkey (baseline, then optimizing: Ion). Natively the main thread starts each iteration on N Rayon threads; in the browser the page starts a coordinating worker, which starts each iteration on N Rayon Web Workers sharing one WebAssembly memory.}
+\label{fig:build}
+\end{figure}
+
+\paragraph{One source, one compiler, one profile.} Figure~\ref{fig:build}
+shows the builds and who calls the parallel region. The crate is compiled by
 a pinned nightly Rust (\code{nightly-2026-10-03}, rustc 1.101.0) with
 \code{lto = "fat"}, one codegen unit and \code{panic = "abort"}, for two
 targets: x86-64 with its baseline instruction set (SSE2; no
@@ -33,21 +89,27 @@ WASM; a native run records empty extra flags.
 \item \emph{Standard library.} Native links the prebuilt library; WASM
 rebuilds it under the project's profile.
 \item \emph{Locks inside Rayon.} \code{wasm-bindgen-rayon} enables a Rayon
-feature that replaces its mutex and condition variable with spin-based ones,
-on WASM only.
+feature (\code{web\_spin\_lock}) that replaces its mutex and condition
+variable with those of \code{wasm\_sync} 0.1.2, on WASM only. They
+busy-spin on a page's main thread, which may not block, and use the
+standard library's primitives in workers; natively they are the standard
+library's. No thread of our pool runs on the page's main thread.
 \item \emph{Idle threads.} On \code{wasm32} with atomics the standard
 library's \code{yield\_now} does nothing, so the yield rounds of Rayon's
 idle loop spin without giving up the CPU where native code calls
-\code{sched\_yield}; to sleep, a WASM worker waits in
-\code{memory.atomic.wait32} and a native worker on a futex.
+\code{sched\_yield}; to sleep, a native worker waits on a futex (the
+kernel's wait on a memory word) and a WASM worker in
+\code{memory.atomic.wait32}, implemented by the engine (the pinned
+toolchain's futex code for \code{wasm32}).
 \item \emph{A second compiler.} The engines compile the WASM for the host
 CPU, so they may use encodings newer than the SSE2 the native build is held
 to. The vector width is fixed at 128 bits, not the instruction set
 (Section~\ref{sec:engine-code}).
 \end{itemize}
 The idle and wake path is inside every timed iteration of a parallel
-region. It is the leading candidate for the browsers' larger fork-join cost
-(Section~\ref{sec:forkjoin}); no experiment here isolates it.
+region. It is a possible reason why Chrome's cold wake costs about twice
+native's (Section~\ref{sec:forkjoin}); that was not tested, and no
+experiment here isolates it.
 
 \paragraph{The build is reproducible and made twice.} On the prepared
 machine the build stage runs the tests and then builds twice from scratch;

@@ -33,9 +33,10 @@ different machine code from the later ones, which is one reason for a
 warm-up inside each run.
 
 \paragraph{Cache lines and atomics on x86.} Caches move memory in 64-byte
-lines. A core that writes a line must own it exclusively; if another core
-holds it modified, the line is transferred between caches (a \emph{HITM}
-event). Two threads that update the same counter make its line bounce
+lines. A core that writes a line must own it exclusively, so it first
+sends a \emph{request for ownership} (RFO); a request or a plain read that
+finds the line modified in another core's cache is a \emph{HITM}, which
+hardware counters count. Two threads that update the same counter make its line bounce
 between their cores (\emph{true sharing}); two threads that update different
 counters on the same line do too (\emph{false sharing}). An atomic add on
 x86 is a \code{lock}-prefixed instruction that holds the line for the whole
@@ -59,5 +60,6 @@ fixed~\cite{gustafson1988}, and its efficiency is $T_1/T_N$. Amdahl's
 law~\cite{amdahl1967} bounds the speedup of a program with a serial fraction
 $f$ by $1/(f + (1-f)/N)$. The Karp-Flatt metric~\cite{karp1990} inverts it:
 from a measured speedup, $e = (1/S_N - 1/N)/(1 - 1/N)$ is the serial
-fraction that would explain it. An $e$ that grows with $N$ points to an
-overhead of running in parallel, not to serial code.
+fraction that would explain it. A fixed serial fraction gives a constant
+$e$, and a fixed overhead time a falling one; an $e$ that grows with $N$
+needs an overhead that grows with the threads.

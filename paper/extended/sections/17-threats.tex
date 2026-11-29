@@ -11,7 +11,11 @@ cause that no data here isolates).
 \item \emph{One P-core is degraded.} Measured: on the prepared machine it
 gives the right checksum and the time of the other cores, and it took 9 of
 the 30 native one-thread filter runs with a median 1.0003 times the
-configuration's. Not established: that it never slows down within a run;
+configuration's, so it moves RQ1's one-thread reference by about 0.03\%.
+Recorded: by a rule fixed before the per-core check, it stays in the mask;
+on the machine as found a test suite pinned to it crashed in 17 of 18
+runs, on the prepared machine it passed 30 of 30. Not established: that
+it never slows down within a run;
 ten pinned runs in one session do not rule out a core that is slow now and
 then. At $N=8$ every run of every environment uses it.
 \item \emph{Thread placement is left to the kernel}, because a browser
@@ -27,12 +31,23 @@ only.
 campaign the browser as shipped gives the time of its optimizing-only arm after
 the warm-up (within 2.5\%), so the campaigns measure optimized code. Recorded: the listings of
 V8's code come from diagnostic runs with other flags.
-\item \emph{Slow early iterations in one Firefox cell.} Measured: one or
-two of the first three measured iterations of the local histogram at $k=1$,
-$N=8$ are about 10\% slower, after 71 warm-up iterations, in 27 of 30 runs;
-the run value moves by about 0.1\%. This cell is the control of one primary
-contrast. Not established: what they are; they come with the optimizing
+\item \emph{Slow early iterations in one Firefox cell; the gate failed
+twice.} Measured: one or two of the first three measured iterations of the
+local histogram at $k=1$, $N=8$ are about 10\% slower, after 71 warm-up
+iterations, in 27 of 30 runs, which failed one criterion of the gate both
+times (1.052 and 1.077 against a 5\% limit; Section~\ref{sec:gate}); the
+run value moves by about 0.1\%. This cell is the control of the primary
+RQ2 contrast of Firefox at $k=1$, and 0.1\% is far less than the width of
+that contrast's 99.5\% interval (0.957 to 1.067); the campaigns went ahead, as decided
+before them. Not established: what they are; they come with the optimizing
 compiler's code.
+\item \emph{The cold wake is in every timed pass.} Recorded: a design
+choice, one parallel call after idle (Section~\ref{sec:forkjoin}).
+Measured: Chrome matching native on RQ1 depends on it; without the cold
+wake its filter speedup at $N=8$ would be about 5\% above native's.
+\item \emph{Idle C-states were left enabled.} Recorded: POLL and C1 to C3
+under \code{intel\_idle}. Not established: how much of the cold wake is
+the cores leaving them.
 \item \emph{The fork-join calibration has 20 samples and a coarse clock.}
 Recorded: with a 20~\textmu s clock Firefox's warm fork-join reads 0 at
 $N \leq 4$.
@@ -65,13 +80,16 @@ the other, so the pass count is confounded with the block.
 \item \emph{Synchronization is one kind.} It is an atomic add on padded
 counters. Mutexes and wait/notify, where browsers differ most from an
 operating system, were not measured.
-\item \emph{The primary RQ2 contrasts are levels at $N=8$}; the split into
-the one-thread effect and what eight threads add is exploratory, and the
-effect is not monotone in $N$ (Section~\ref{sec:rq2-parts}).
-\item \emph{RQ2 is a ratio of ratios.} Measured: the environment gap of the
-local control moves it as much as the atomics do
-(Section~\ref{sec:decomposition}); it is reported with both factors and
-with the ratio of the excesses.
+\item \emph{The planned RQ2 measure answers RQ2 indirectly.} It is a
+level at $N=8$ that includes the one-thread code cost, and a ratio of
+ratios whose denominator, the local time, is 0.6 to 2.3\% of the atomic
+time natively; yet the environment gap of that control divides the effect
+with full weight, and moves it as much as the atomics do
+(Section~\ref{sec:decomposition}). What the threads add (8 over 1,
+exploratory) answers RQ2 more directly, and the effect is not monotone in
+$N$ (Section~\ref{sec:rq2-parts}). Both are reported with the two factors
+and the time sharing adds. Lesson: plan the contrast on the change with
+$N$, with a control whose own gap cannot dominate the ratio.
 \item \emph{The control is not neutral in $k$.} At small $k$ the local
 histogram is itself a dependent chain. The contrast compares within one
 $k$, never across.
@@ -98,8 +116,9 @@ one session, not between builds or reboots.
 within $\pm$2\% for RQ1 and $\pm$7\% for RQ2 (the widest, Chrome at $k=1$).
 The two non-rejections are bounded by their intervals, about 1\% and 6\%,
 and are not equalities.
-\item \emph{Percentile bootstrap intervals over 30 runs} run slightly
-narrow at the 99.5\% level; the plan fixed them before the data.
+\item \emph{Percentile bootstrap intervals over 30 runs} can under-cover,
+most at the 99.5\% level; the plan fixed them before the data, and no
+bias-corrected (BCa) or permutation check was run.
 \item \emph{The points of one speedup curve share their $T_1$}, so an error
 in $T_1$ shifts the whole curve.
 \item \emph{The smallest rejected effect is 3\%} (Firefox at $k=4$). On the
