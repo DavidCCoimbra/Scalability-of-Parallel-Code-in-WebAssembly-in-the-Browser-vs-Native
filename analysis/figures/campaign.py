@@ -28,6 +28,10 @@ PAPER_EFFICIENCY_PANELS: tuple[tuple[WorkloadKey, str], ...] = (
     ((Workload.HIST_LOCAL, 16), "Local histogram, k = 16"),
     ((Workload.HIST_LOCAL, 256), "Local histogram, k = 256"),
 )
+# The panels of the paper's figure of the shared counters: the atomic histogram at every k.
+PAPER_ATOMIC_PANELS: tuple[tuple[WorkloadKey, str], ...] = tuple(
+    ((Workload.HIST_ATOMIC, k), f"Atomic histogram, k = {k}") for k in (1, 4, 16, 256)
+)
 # Ticks of the log axis of the RQ2 effect, which runs from about 0.3 to 2.5.
 RQ2_EFFECT_TICKS = (0.4, 0.6, 1.0, 1.5, 2.0)
 RQ2_EFFECT_LABEL = "exp(Δr), log scale"
@@ -100,6 +104,22 @@ def paper_efficiency_figure(curves: ScalingCurves, path: Path) -> None:
             plot_lines(axis, curves[key], lambda p: p.efficiency, lambda p: p.low / p.threads, lambda p: p.high / p.threads)
             axis.set_title(title, fontsize=PAPER_FONT_SIZE)
         finish(figure, axes, None, "efficiency S / N", path, PAPER_LEGEND_SIZE)
+
+
+# The paper's figure of the shared counters: their speedup against N on one scale, drawn at its
+# printed size. The ideal line would reach 8 and flatten the curves, which stay under 2, so the
+# reference is the level 1: under it, more threads make the histogram slower.
+def paper_atomic_speedup_figure(curves: ScalingCurves, path: Path) -> None:
+    panels = [(key, title) for key, title in PAPER_ATOMIC_PANELS if key in curves]
+    if not panels:
+        return
+    with plt.rc_context({"font.size": PAPER_FONT_SIZE}):
+        figure, axes = grid(len(panels), columns=len(panels), size=PAPER_ROW_SIZE, share_y=True)
+        for axis, (key, title) in zip(axes, panels):
+            reference_level(axis, 1)
+            plot_lines(axis, curves[key], lambda p: p.speedup, lambda p: p.low, lambda p: p.high)
+            axis.set_title(title, fontsize=PAPER_FONT_SIZE)
+        finish(figure, axes, None, "speedup T1 / TN", path, PAPER_LEGEND_SIZE)
 
 
 # The paper's RQ2 figure: exp(Δr) against N, one panel per browser and one line per k. The value
