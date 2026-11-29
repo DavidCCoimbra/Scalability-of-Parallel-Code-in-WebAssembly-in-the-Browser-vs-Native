@@ -5,7 +5,10 @@ from typing import Any
 from analysis.configuration import Workload, workload_label
 from analysis.figures.pyplot import plt
 from analysis.figures.style import (
+    BAND_ALPHA,
     COLORS,
+    ENVIRONMENT_LABELS,
+    ENVIRONMENT_MARKERS,
     LEGEND_HANDLE_LENGTH,
     LEGEND_SIZE,
     MARKER_SIZE,
@@ -21,10 +24,8 @@ from analysis.scaling.crossing import BREAK_EVEN_SPEEDUP
 from analysis.scaling.cutoff import CUTOFF_WORKLOADS, CutoffPoint, curves
 
 THREAD_STYLES = {2: ":", 4: "--", 8: "-"}
-# At print size a short dashed line reads as a solid one, so the paper's figure also gives each N
-# its own marker and longer legend samples.
-THREAD_MARKERS = {2: "v", 4: "s", 8: "o"}
 DEFAULT_MARKER = "o"
+PAPER_YLABEL = "speedup T1 / TN at that side"
 SIDE_LOG_BASE = 2
 FIGURE_HEIGHT = 3.5
 LEGEND_WIDTH = 1.6
@@ -36,7 +37,9 @@ PAPER_TITLES: dict[tuple[str, int | None], str] = {
 }
 
 
-# paper: draw at the printed size of the paper, with titles in words.
+# paper: draw at the printed size of the paper, with titles in words, 95 % bands, a marker per
+# environment (Chrome's and Firefox's colours are close in print) and longer legend samples, so
+# that the line style of each N can be read.
 def plot(points: list[CutoffPoint], path: Path, paper: bool = False) -> None:
     size = PAPER_SIZE if paper else (PANEL_WIDTH * len(CUTOFF_WORKLOADS) + LEGEND_WIDTH, FIGURE_HEIGHT)
     context: AbstractContextManager[Any] = plt.rc_context({"font.size": PAPER_FONT_SIZE}) if paper else nullcontext()
@@ -54,15 +57,24 @@ def draw(points: list[CutoffPoint], path: Path, size: tuple[float, float], paper
         for (environment, curve_workload, _, curve_k, threads), curve in series.items():
             if (curve_workload, curve_k) != (workload, k) or threads not in THREAD_STYLES:
                 continue
+            name = ENVIRONMENT_LABELS[environment] if paper else environment
             axis.plot(
                 [point.side for point in curve],
                 [point.speedup for point in curve],
                 ls=THREAD_STYLES[threads],
-                marker=THREAD_MARKERS[threads] if paper else DEFAULT_MARKER,
+                marker=ENVIRONMENT_MARKERS[environment] if paper else DEFAULT_MARKER,
                 ms=MARKER_SIZE,
                 color=COLORS[environment],
-                label=f"{environment} N={threads}",
+                label=f"{name} N={threads}",
             )
+            if paper:
+                axis.fill_between(
+                    [point.side for point in curve],
+                    [point.speedup_interval.low for point in curve],
+                    [point.speedup_interval.high for point in curve],
+                    color=COLORS[environment],
+                    alpha=BAND_ALPHA,
+                )
         axis.axhline(BREAK_EVEN_SPEEDUP, color=REFERENCE_COLOR, ls=REFERENCE_STYLE, lw=REFERENCE_WIDTH)
         axis.set_xscale("log", base=SIDE_LOG_BASE)
         axis.set_xticks(sides, [str(side) for side in sides])
@@ -70,7 +82,7 @@ def draw(points: list[CutoffPoint], path: Path, size: tuple[float, float], paper
         title = PAPER_TITLES.get((workload, k), workload_label(workload, k)) if paper else workload_label(workload, k)
         axis.set_title(title, fontsize=title_size)
     figure.supxlabel("image side (pixels, log scale)")
-    figure.supylabel("speedup T1 / TN (same size)")
+    figure.supylabel(PAPER_YLABEL if paper else "speedup T1 / TN (same size)")
     handles, labels = axes[0].get_legend_handles_labels()
     handle_length = LEGEND_HANDLE_LENGTH if paper else None
     figure.legend(handles, labels, loc="outside right upper", fontsize=legend_size, handlelength=handle_length)

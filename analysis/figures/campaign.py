@@ -13,6 +13,7 @@ from analysis.figures.style import (
     DEFAULT_MARKER,
     K_LINES,
     K_MARKERS,
+    LEGEND_HANDLE_LENGTH,
     PANEL_COLUMNS,
     PAPER_COLUMN_SIZE,
     PAPER_FONT_SIZE,
@@ -101,9 +102,9 @@ def paper_efficiency_figure(curves: ScalingCurves, path: Path) -> None:
         figure, axes = grid(len(panels), columns=len(panels), size=PAPER_ROW_SIZE, share_y=True)
         for axis, (key, title) in zip(axes, panels):
             reference_level(axis, 1)
-            plot_lines(axis, curves[key], lambda p: p.efficiency, lambda p: p.low / p.threads, lambda p: p.high / p.threads)
+            plot_lines(axis, curves[key], lambda p: p.efficiency, lambda p: p.low / p.threads, lambda p: p.high / p.threads, distinct=True)
             axis.set_title(title, fontsize=PAPER_FONT_SIZE)
-        finish(figure, axes, None, "efficiency S / N", path, PAPER_LEGEND_SIZE)
+        finish(figure, axes, None, "efficiency S / N", path, PAPER_LEGEND_SIZE, handle_length=LEGEND_HANDLE_LENGTH)
 
 
 # The paper's figure of the shared counters: their speedup against N on one scale, drawn at its
@@ -117,9 +118,9 @@ def paper_atomic_speedup_figure(curves: ScalingCurves, path: Path) -> None:
         figure, axes = grid(len(panels), columns=len(panels), size=PAPER_ROW_SIZE, share_y=True)
         for axis, (key, title) in zip(axes, panels):
             reference_level(axis, 1)
-            plot_lines(axis, curves[key], lambda p: p.speedup, lambda p: p.low, lambda p: p.high)
+            plot_lines(axis, curves[key], lambda p: p.speedup, lambda p: p.low, lambda p: p.high, distinct=True)
             axis.set_title(title, fontsize=PAPER_FONT_SIZE)
-        finish(figure, axes, None, "speedup T1 / TN", path, PAPER_LEGEND_SIZE)
+        finish(figure, axes, None, "speedup T1 / TN", path, PAPER_LEGEND_SIZE, handle_length=LEGEND_HANDLE_LENGTH)
 
 
 # The paper's RQ2 figure: exp(Δr) against N, one panel per browser and one line per k. The value
