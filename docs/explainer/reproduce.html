@@ -227,8 +227,15 @@ window.page = function (UI) {
       data: function () { return list(function (e) { return (UI.row("perf-loop-v3-rises", { environment: e, workload: "filter", threads: 8, counter: "cycles" }).over_one_thread - 1) * scale(e, "filter", null, 1).center_ns / 8 / 1000; }, 0); } },
     { what: "Filter budget at N = 8: measured T_8 - T_1/8 (µs)", paper: "424 / 515 / 349", src: "campaign-v3-scaling",
       data: function () { return list(function (e) { return (scale(e, "filter", null, 8).center_ns - scale(e, "filter", null, 1).center_ns / 8) / 1000; }, 0); } },
-    { what: "Native cold wake of the filter at N = 1 / 2 / 8 (µs)", paper: "1.3 / 177 / 195", src: "campaign-v3-fork-join",
-      data: function () { return [1, 2, 8].map(function (n) { var r = UI.row("campaign-v3-fork-join", { environment: "native", threads: n, workload: "filter", probe: "par-iter", phase: "cold" }); return fmt(r.median_of_run_medians_us, n === 1 ? 1 : 0); }).join(" / "); } },
+    { what: "One worker's cold wake: broadcast probe at N = 1, filter runs (µs)", paper: "169.5 / 175 / 180", src: "campaign-v3-fork-join",
+      data: function () { return list(function (e) { return UI.row("campaign-v3-fork-join", { environment: e, threads: 1, workload: "filter", probe: "broadcast", phase: "cold" }).median_of_run_medians_us; }, 1); } },
+    { what: "Native cold wake, par_iter probe at N = 2 / 8 (µs)", paper: "177 / 195", src: "campaign-v3-fork-join",
+      data: function () { return [2, 8].map(function (n) { return fmt(UI.row("campaign-v3-fork-join", { environment: "native", threads: n, workload: "filter", probe: "par-iter", phase: "cold" }).median_of_run_medians_us, 0); }).join(" / "); } },
+    { what: "Wake's share of the native overhead growth N = 2 to 8, through T_1/N (µs)", paper: "about 80 of 222", src: "campaign-v3-fork-join, campaign-v3-scaling",
+      data: function () { var w1 = UI.row("campaign-v3-fork-join", { environment: "native", threads: 1, workload: "filter", probe: "broadcast", phase: "cold" }).median_of_run_medians_us;
+        function wk(n) { return UI.row("campaign-v3-fork-join", { environment: "native", threads: n, workload: "filter", probe: "par-iter", phase: "cold" }).median_of_run_medians_us; }
+        var t1 = scale("native", "filter", null, 1).center_ns / 1000, g = (scale("native", "filter", null, 8).center_ns / 1000 - t1 / 8) - (scale("native", "filter", null, 2).center_ns / 1000 - t1 / 2);
+        return fmt((wk(8) - w1 / 8) - (wk(2) - w1 / 2), 0) + " of " + fmt(g, 0); } },
     { what: "Native filter at N = 8: bytes moved per second, and with the AVX2 build (GB/s; peak 67.2)", paper: "41; 50 (61 %, 74 %)", src: "campaign-v3-scaling, simd-v3-variants",
       data: function () { var bytes = 2 * 8192 * 8192, a = bytes / scale("native", "filter", null, 8).center_ns, b = bytes / UI.row("simd-v3-variants", { build: "avx2", environment: "native", threads: 8 }).center_ns;
         return fmt(a, 0) + "; " + fmt(b, 0) + " (" + fmt(100 * a / 67.2, 0) + " %, " + fmt(100 * b / 67.2, 0) + " %)"; } },
@@ -237,8 +244,8 @@ window.page = function (UI) {
         return fmt((w8 - w1) / 1000, 0) + " against " + fmt((s8 - s1 / 8) / 1000, 0) + "; " + fmt(w1 / 1000, 0) + " against " + fmt(s1 / 8000, 0); } },
     { what: "Weak scaling efficiency of the filter at N = 8", paper: "0.860 / 0.851 / 0.915", src: "weak-v3-scaling",
       data: function () { return list(function (e) { return scale(e, "filter", null, 8, "weak-v3-scaling").weak_efficiency; }, 3); } },
-    { what: "Private atomics at k = 1: Chrome time over native's, every N", paper: "1.83 to 1.85", src: "extras-v3-scaling",
-      data: function () { return range([1, 2, 4, 6, 7, 8].map(function (n) { return scale("chrome", "hist-atomic-private", 1, n, "extras-v3-scaling").center_ns / scale("native", "hist-atomic-private", 1, n, "extras-v3-scaling").center_ns; }), 2); } },
+    { what: "Private atomics at k = 1, N = 8: Chrome time over native's", paper: "1.85", src: "extras-v3-scaling",
+      data: function () { return range([8].map(function (n) { return scale("chrome", "hist-atomic-private", 1, n, "extras-v3-scaling").center_ns / scale("native", "hist-atomic-private", 1, n, "extras-v3-scaling").center_ns; }), 2); } },
     { what: "Packed over padded atomics at k = 256, N = 8", paper: "1.18 / 3.45 / 1.25", src: "extras-v3-scaling",
       data: function () { return list(function (e) { return scale(e, "hist-atomic-packed", 256, 8, "extras-v3-scaling").center_ns / scale(e, "hist-atomic", 256, 8, "extras-v3-scaling").center_ns; }, 2); } },
     { what: "Scalar build: Chrome's filter time over native's, every N", paper: "1.48 to 1.50", src: "simd-v3-variants",
@@ -259,7 +266,7 @@ window.page = function (UI) {
       data: function () { return "at most " + fmt((Math.max.apply(null, UI.rows("grain-best", { side: 8192 }).map(function (r) { return r.adaptive_over_best; })) - 1) * 100, 1) + " % slower"; } },
     { what: "V8's retries: extra locked loads per add, k = 1, N = 8", paper: "0.242 [0.225, 0.259]", src: "perf-v3-retries",
       data: function () { var r = sc("perf-v3-retries", { environment: "chrome", k: 1 }); return fmt(r.excess_lock_loads, 3) + " [" + fmt(r.low, 3) + ", " + fmt(r.high, 3) + "]"; } },
-    { what: "Line moves per add at k = 256, N = 8: read plus RFO HITMs (native / Chrome / Firefox)", paper: "1.04 / 1.23 / 0.90", src: "perf-v3-counters",
+    { what: "HITMs per add at k = 256, N = 8: read plus RFO, requests that met a modified line (native / Chrome / Firefox)", paper: "1.04 / 1.23 / 0.90", src: "perf-v3-counters",
       data: function () { return list(function (e) { var w = { environment: e, k: 256, threads: 8 }; function c(n) { w.counter = n; return sc("perf-v3-counters", w).mean; } return c("read_hitm") + c("rfo_hitm"); }, 2); } },
     { what: "Cycles of the 8 cores per add at k = 256, N = 8", paper: "158 / 86 / 164", src: "perf-v3-counters",
       data: function () { return list(function (e) { return sc("perf-v3-counters", { environment: e, k: 256, threads: 8, counter: "cycles" }).mean; }, 0); } },

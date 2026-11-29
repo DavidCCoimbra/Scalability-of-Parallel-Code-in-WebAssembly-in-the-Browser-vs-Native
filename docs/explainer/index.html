@@ -48,12 +48,12 @@
 
     <h2 id="found">What it found</h2>
     <h3 id="found-rq1">RQ1: browser threads scale like native threads</h3>
-    <p>With tens of milliseconds of one-thread work per parallel region, the filter scales in the browsers as well as natively or better: at 8 threads Chrome's speedup is 0.996 times the native one (99.5% interval [0.987, 1.004]), and over every thread count it stays within about 2% of native (descriptive; lowest 95% limit 0.979). The browser is slower by a factor in time that does not grow with the thread count (Chrome's stays at 1.17 to 1.18, Firefox's falls from 1.36 to 1.29). With much less work per region the browsers scale worse, in Chrome consistent with entering a region costing more (25 µs back to back, against 5 natively).</p>
+    <p>With tens of milliseconds of one-thread work per parallel region, the filter scales in the browsers as well as natively or better: at 8 threads Chrome's speedup is 0.996 times the native one (99.5% interval [0.987, 1.004]), and over every thread count it stays within about 2% of native (descriptive; lowest 95% limit 0.979). The browser is slower by a factor in time that does not grow with the thread count (Chrome's stays at 1.17 to 1.18, Firefox's falls from 1.36 to 1.29). With much less work per region the browsers scale worse, in Chrome consistent with entering a region costing more (25 µs back to back, against 5 natively; exploratory).</p>
     <div class="card"><div id="rq1-chart"></div></div>
     <p class="src" data-src="campaign-v3-scaling"></p>
     <div id="rq1-table"></div>
     <p class="src" data-src="campaign-v3-scaling, campaign-v3-contrasts"></p>
-    <p>Firefox's speedup at N = 8 is 1.055 times the native one, and less by other measures (1.04 against sequential code). That does not mean it runs threads better: a relative speedup rewards slower code when cores compete for memory, and Firefox's loop is the slowest. What the filter loses to the ideal at 8 threads is overhead that appears only with threads: waking the sleeping workers at the start of each timed pass, and a rise in the cycles each pixel takes. <a href="rq1.html">RQ1: scaling</a> has the
+    <p>Firefox's speedup at N = 8 is 1.055 times the native one, and less by other measures (1.04 against sequential code). That does not mean it runs threads better: its edge is consistent with its slower code, since a relative speedup rewards slower code when cores compete for memory, and Firefox's loop is the slowest. What the filter loses to the ideal at 8 threads is mostly waking the sleeping workers at the start of each timed pass and a rise in the cycles each pixel takes. <a href="rq1.html">RQ1: scaling</a> has the
       curves and <a href="explains.html">What explains the results</a> the evidence.</p>
 
     <h3 id="found-rq2">RQ2: for Chrome, mostly the code it emits; for Firefox, it depends on the measure</h3>
