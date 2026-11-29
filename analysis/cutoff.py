@@ -4,6 +4,7 @@ Usage: uv run --no-project --with matplotlib python -m analysis.cutoff
        data/raw/cutoff-512-v3 data/raw/cutoff-1024-v3 ... data/raw/cutoff-8192-v3
        --table data/tables/cutoff-v3/cutoff-table.csv --estimates data/tables/cutoff-v3/cutoff-estimates.csv
        --model data/tables/cutoff-v3/cutoff-model.csv [--figure paper/figures/cutoff-speedup.pdf]
+       [--paper-figure paper/figures/cutoff-speedup-paper.pdf]
 Each directory is one image size, its own randomized campaign; sizes are
 compared only through speedups within a size. The table has, per
 environment, workload, N and size, T1 and TN (time per pass), the speedup
@@ -90,6 +91,7 @@ def parser() -> argparse.ArgumentParser:
     parser.add_argument("--estimates", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--figure", type=Path)
+    parser.add_argument("--paper-figure", type=Path, help="the same figure at the paper's printed size")
     add_exclusion_arguments(parser)
     return parser
 
@@ -106,11 +108,14 @@ def main(argv: list[str]) -> int:
     write_csv(table_rows(points), TABLE_COLUMNS, args.table)
     write_csv(estimate_rows(estimates(points)), ESTIMATE_COLUMNS, args.estimates)
     write_csv(model_rows(predictions(points, costs)), MODEL_COLUMNS, args.model)
-    if args.figure is not None:
+    if args.figure is not None or args.paper_figure is not None:
         # Imported here so that the tables, and the tests, run without matplotlib installed.
         from analysis.figures.cutoff import plot
 
-        plot(points, args.figure)
+        if args.figure is not None:
+            plot(points, args.figure)
+        if args.paper_figure is not None:
+            plot(points, args.paper_figure, paper=True)
     return 0
 
 
