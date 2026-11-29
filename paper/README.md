@@ -80,6 +80,12 @@ flowchart LR
 | Cycle rises and their intervals (native 8.5 %, Chrome 4.9 %, Firefox 3.2 %) | `data/tables/perf-loop-v3/perf-loop-v3-rises.csv` (`*,filter,,8,cycles`) |
 | Warm entry 5, 25 and 20 µs | `campaign-v3-fork-join.csv` (`*,all,8,par-iter,warm`) |
 | Web Workers on OS threads; the coarsened resolution of a cross-origin isolated page | `bib/referencias.bib` (`mdnworkers`, `hrtime`; both pages opened on 2026-11-29) |
+| Weak one-thread time 0.8 % below T1/8 (2804 against 2825 µs) | `weak-v3-scaling.csv` (`native,filter,...,1`, 2803710 ns), `campaign-v3-scaling.csv` (`native,filter,...,1`, 22600535 ns / 8) |
+| Lines moved per add at k = 256 (1.23, 1.04, 0.90) | `data/tables/perf-v3/perf-v3-counters.csv` (`*,hist-atomic,256,8`, `read_hitm` + `rfo_hitm`) |
+| Chrome's one-thread effect 0.88 at k = 256 from the slow control (local 1.23, atomic 1.09) | `campaign-v3-contrasts.csv` (`ABS,chrome,hist-{local,atomic},few,256,1`, `RQ2,chrome,hist-atomic,few,256,1`) |
+| Overhead T_N - T_1/N 202 and 424 µs (Karp-Flatt) | `campaign-v3-scaling.csv` (`native,filter,...,{1,2,8}`) |
+| Retries against the step (1.24 against 1.20) | `perf-v3-retries.csv` (0.242 extra locked loads per add), `campaign-v3-rq2-threads.csv` (`chrome,1,8`, 1.196) |
+| Counters padded and aligned to 128 bytes | `bench/src/workloads/histogram/padded_counter.rs` (`repr(align(128))`) |
 | Pilot decisions (Table 1) | ADR 0041 (image size, clock factor), 0043 (W), 0044 (thread counts), 0045 (mask), 0046 (headless), 0047 (runs), 0048 (start delay) |
 | Method of the counters of the loop alone and its check (2.77 against 2.75) | ADR 0090, ADR 0091, `data/tables/perf-loop-v3/perf-loop-v3-counters.csv` |
 | Method of the native probe | `data/probes/atomic-increment/README.md` |
