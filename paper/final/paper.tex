@@ -720,7 +720,7 @@ much; these are lower bounds for a single call. Not explained: at side
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.93\textwidth]{../figures/cutoff-speedup-paper.pdf}
+\includegraphics[width=0.8\textwidth]{../figures/cutoff-speedup-paper.pdf}
 \Description{Speedup against image side from 512 to 8192 for the filter and the local histogram at k = 256, one line per environment and thread count.}
 \caption{Small regions: speedup $T_1/T_N$ at each image side, per
 environment (colour and marker) and $N$ (line style); each timed sample
@@ -754,13 +754,12 @@ passed for an engine property.
 \emph{Chrome escaped the core mask.} A sampler showed Chrome's browser
 process on the E-cores: Chrome asks the desktop session for a systemd
 scope (a group of processes the kernel confines together) of its own,
-outside the run's mask; its renderer, which runs the WASM, stayed on the
-P-cores. The browsers now get no session bus, and a process outside the
+outside the run's mask (the renderer, which runs the WASM, stayed on the
+P-cores). The browsers now get no session bus, and a process outside the
 run's scope rejects the run.
 
 \emph{The pinned Firefox updated itself} despite its profile setting;
-strict validation rejected the 2640 affected runs of an earlier build. Only an enterprise
-policy stops the updater.
+validation rejected the 2640 affected runs of an earlier build.
 
 \emph{Firefox was still starting up} with a fresh profile: short
 iterations at eight threads were 1.32 times slower and bursty until a
@@ -824,9 +823,7 @@ counters; mutexes and wait/notify were not measured. The planned RQ2
 measure is a level at
 $N=8$ that includes the one-thread code cost, and a ratio of ratios whose
 denominator, the local time, is 0.6 to 2.3\% of the atomic time; what the
-threads add (8 over 1, exploratory) answers RQ2 more directly. Lesson:
-plan the contrast on the change with $N$, with a control whose own gap
-cannot dominate the ratio.
+threads add (8 over 1, exploratory) answers RQ2 more directly.
 
 \emph{External.} One machine, two compute kernels, two pinned browser
 versions, and native code held to 128-bit vectors.
@@ -850,6 +847,11 @@ on one to four counters mostly the one-thread cost of the code V8 emits,
 which eight threads multiply by about 1.2 (exploratory). In Firefox the planned measure
 says sharing costs less, mostly through a slower control; an exploratory
 measure puts the time sharing adds close to native's.
+
+\paragraph{Future work} Mutexes and wait/notify; another architecture,
+such as ARM, since the Chrome result is about V8's x86-64 code; repeats
+over reboots and builds; an RQ2 contrast planned on the change with $N$;
+and a test of the spacing hypothesis at $k=256$.
 
 \paragraph{Use of AI} Written with Claude (Anthropic) from the project's
 data and design decisions.
