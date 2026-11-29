@@ -2,8 +2,8 @@
 
 The slides of the final presentation of the study, for Programação Paralela e Concorrente
 2026/27: twelve slides for about ten minutes, four of them with a demonstration that the
-presenter drives, plus seven backup slides for questions. What the slides say follows the
-paper (`paper/final/paper.tex` on `docs/paper-final`): nothing here is stated more strongly. One HTML file that works offline from
+presenter drives, plus eight backup slides for questions. What the slides say follows the
+paper (`paper/final/paper.tex` on `docs/paper-eight-pages`): nothing here is stated more strongly. One HTML file that works offline from
 `file://`, with no CDN and no external font.
 
 | File | What it holds |
@@ -31,7 +31,7 @@ Open `index.html` in a browser and press `F` for fullscreen. The deck is drawn o
 `index.html?static` shows every step at once with the animations off and each demo in its
 default state. To export a PDF, open it
 with `?static` and print with no margins: each slide is one 1920x1080 page.
-Checked with headless Chrome: `--print-to-pdf` on `index.html?static` gives 19 pages, one slide each.
+Checked with headless Chrome: `--print-to-pdf` on `index.html?static` gives 20 pages, one slide each.
 `index.html#7` opens slide 7. The deck honours `prefers-reduced-motion`.
 
 ## How to drive each demo
@@ -75,7 +75,7 @@ flowchart LR
     pitfalls --> threats["10 Threats and open questions<br/>40 s"]
     threats --> takeaways["11 Takeaways<br/>45 s"]
     takeaways --> questions["12 Questions<br/>20 s"]
-    questions -.-> backup["B1 to B7: extras, weak scaling and SIMD,<br/>small regions and grain, E-cores, robustness,<br/>engine arms and probe, RQ2 effect by N"]
+    questions -.-> backup["B1 to B8: the build and the campaign, extras,<br/>weak scaling and SIMD, small regions and grain,<br/>E-cores, robustness, engine arms and probe, RQ2 effect by N"]
 ```
 
 The budgets add up to 600 s.
@@ -97,17 +97,22 @@ in `DATA` and `DEMO`; nothing is a picture of a figure. Tables are under `data/t
 | 4 | The order in which the 5310 cells fill | `data/raw/campaign-v3/campaign.jsonl`, the `position` of each run |
 | 5 | Time, speedup, efficiency and their 95 % intervals at every N, for the four workloads; time / native is the ratio of two times of the table | `campaign-v3/campaign-v3-scaling.csv` |
 | 5 | 0.996 [0.987, 1.004] and 1.055 [1.034, 1.072] | `campaign-v3/campaign-v3-sensitivity.csv`, `primary_*` columns |
+| 5, 11 | Chrome's speedup ratio at every N, 0.985 to 0.998, 95 % intervals within [0.979, 1.006] | `campaign-v3/campaign-v3-contrasts.csv`, `RQ1`, chrome, filter |
 | 5 | Time over native 1.17, 1.18, 1.36, 1.29 | `campaign-v3/campaign-v3-contrasts.csv`, `ABS`, filter, N = 1 and 8 |
 | 5 | Firefox 1.04 against sequential code, 1.037 with the mean of a run | `campaign-v3/campaign-v3-sequential.csv` (7.152 over 6.898 at N = 8); `campaign-v3-sensitivity.csv`, `summary_mean_effect` |
 | 6 | Instructions and cycles per pixel | `perf-loop-v3/perf-loop-v3-counters.csv`, ADR 0091 (question 3) |
 | 6 | Time lost to the ideal, T8 - T1/8: 424, 515, 349 µs | `simd-v3/simd-v3-variants.csv`, baseline build, N = 8 (`excess_ns`) |
 | 6 | Its cycles part: 240, 162, 123 µs | the rise of cycles per pixel from N = 1 to 8, `perf-loop-v3/perf-loop-v3-rises.csv` (filter, `cycles`), times T1 / 8 from `campaign-v3-scaling.csv` |
 | 6 | Its wake part: 195, 405, 220 µs | `campaign-v3/campaign-v3-fork-join.csv`, filter, N = 8, `par-iter`, `cold`, median |
-| 6 | Karp-Flatt 0.018 to 0.021 (notes) | `campaign-v3/campaign-v3-karp-flatt.csv`, native filter, N = 2 and 8 |
+| 6, B3 | Karp-Flatt 0.018 to 0.021 and its intervals; overhead T_N - T_1/N 202 and 424 µs | `campaign-v3/campaign-v3-karp-flatt.csv`, native filter, N = 2 and 8; `campaign-v3-scaling.csv` |
+| 6, B3 | One worker's cold wake at N = 1, about 170 µs; the wake nearly constant, 170 to 195 µs | `campaign-v3/campaign-v3-fork-join.csv`, filter, N = 1, `broadcast`, `cold` (169.5, 175, 180), and N = 8, `par-iter`, `cold` |
+| 6, B3 | At least 41 GB/s at N = 8 (61 % of 67.2 GB/s), 50 GB/s with AVX2 (74 %) | `simd-v3/simd-v3-variants.csv` (`center_ns`, `baseline,native,8` and `avx2,native,8`) with 2 x 8192^2 bytes per pass; the peak from `data/checks/host-memory/README.md`, which comes with the paper's branch |
+| 6, B3 | Weak against strong loss at N = 8, 456 and 424 µs; 2804 against 2825 µs | `weak-v3/weak-v3-scaling.csv`, `campaign-v3-scaling.csv`, native filter |
 | 6 | Efficiency at N = 8 and T8 per image side | `cutoff-v3/cutoff-table.csv`, filter, N = 8 (`efficiency`, `tn_ns`) |
-| 6, B3 | Entering an empty region back to back: 5.4, 25, 20 µs | `campaign-v3/campaign-v3-fork-join.csv`, all workloads, N = 8, `par-iter`, `warm`, median |
+| 6, B4 | Entering an empty region back to back: 5.4, 25, 20 µs | `campaign-v3/campaign-v3-fork-join.csv`, all workloads, N = 8, `par-iter`, `warm`, median |
 | 7 | The eight RQ2 effects and their 99.5 % intervals | `campaign-v3/campaign-v3-sensitivity.csv`, `primary_*` columns; 1.425 is shown as 1.42, as in the paper |
 | 7 | The effect with one thread, and what 8 threads add (1.20, 1.22, 1.38, 0.47) | `campaign-v3/campaign-v3-contrasts.csv`, `RQ2` at N = 1, and the quotient of the two; with intervals in `campaign-v3-rq2-threads.csv`, which comes with the paper's branch |
+| 7 | Chrome's one-thread 0.88 at k = 256: local 1.23, atomic 1.09 times native | `campaign-v3-contrasts.csv`, `ABS`, chrome, hist-local and hist-atomic, k = 256, N = 1 |
 | 7 | Firefox's control 1.27 times native at k = 16 and 256; time added by sharing within 5.5 % | `campaign-v3-contrasts.csv`, `ABS`, hist-local, N = 1; `campaign-v3-rq2-decomposition.csv`, `excess` |
 | 7 | 44 times the control natively at k = 1 (notes) | `campaign-v3-scaling.csv`, 857 over 19.5 ms |
 | 8 | The four instruction sequences | `data/probes/engine-code`, ADR 0088, ADR 0089 |
@@ -115,18 +120,20 @@ in `DATA` and `DEMO`; nothing is a picture of a figure. Tables are under `data/t
 | 8 | Engine rows at k = 4 and 16 (native, Firefox, Chrome as shipped) | `campaign-v3/campaign-v3-scaling.csv`: the tier campaign has k = 1 and 256 only |
 | 8 | Probe rows | the result table of `data/probes/atomic-increment/README.md` |
 | 8 | Retries per add under the table | `perf-v3/perf-v3-retries.csv` |
+| 8, B7 | Requests that met a modified line per add at k = 256, N = 8 (1.23, 1.04, 0.90) and cycles per add (86, 158, 164) | `perf-v3/perf-v3-counters.csv`, hist-atomic, `read_hitm` + `rfo_hitm`, `cycles` |
 | 8 | One-thread effect at k = 1: 1.89, and 1.11 with V8's baseline compiler | `tier-v3/tier-v3-arms.csv`: (atomic / local) in each arm over native's, N = 1 |
 | 9 | The four pitfalls | ADR 0045, ADR 0048, ADR 0071, ADR 0069 and ADR 0086 |
-| 10 | Limits and open questions; 640 and 415 ms | the paper's threats; `campaign-v3-scaling.csv`, native hist-atomic, k = 256 |
+| 10 | Limits and open questions; 640 and 415 ms | the paper's threats and discussion; `campaign-v3-scaling.csv`, native hist-atomic, k = 256 |
 | 11 | Tens of milliseconds, 1.2 to 1.4 times | the paper's conclusion; slide 7 |
 | 12 | 21 840 exploratory runs | sum of the runs of ADR 0089 and ADR 0091 to 0094 |
-| B1 | Private, packed and padded atomics, sorts | `extras-v3/extras-v3-scaling.csv`, ADR 0093 |
-| B2 | Weak scaling; SIMD builds | `weak-v3/weak-v3-scaling.csv`; `simd-v3/simd-v3-variants.csv` |
-| B2 | MB/s with one thread against efficiency at N = 8 | `simd-v3/simd-v3-variants.csv`, ADR 0091 (question 1) |
-| B3 | Work per region and image sides; best grains | `cutoff-v3/cutoff-estimates.csv`; `grain-v3/grain-best.csv`, ADR 0092 |
-| B4 | Speedups up to N = 20 | `hybrid-v3/hybrid-v3-scaling.csv`, ADR 0094 |
-| B5 | Sensitivity checks, Cliff's delta, Mann-Whitney | `campaign-v3/campaign-v3-sensitivity.csv`, `campaign-v3-robustness.csv` |
-| B6 | Engine arms; native probe | `tier-v3/tier-v3-arms.csv`; `data/probes/atomic-increment/README.md` |
-| B7 | The RQ2 effect at every N | `campaign-v3/campaign-v3-contrasts.csv`, `RQ2` rows |
+| B1 | The build and the campaign (no numbers beyond the pinned versions) | the paper's Figures 1 and 2 |
+| B2 | Private, packed and padded atomics, sorts | `extras-v3/extras-v3-scaling.csv`, ADR 0093 |
+| B3 | Weak scaling; SIMD builds | `weak-v3/weak-v3-scaling.csv`; `simd-v3/simd-v3-variants.csv` |
+| B3 | MB/s with one thread against efficiency at N = 8 | `simd-v3/simd-v3-variants.csv`, ADR 0091 (question 1) |
+| B4 | Work per region and image sides; best grains | `cutoff-v3/cutoff-estimates.csv`; `grain-v3/grain-best.csv`, ADR 0092 |
+| B5 | Speedups up to N = 20 | `hybrid-v3/hybrid-v3-scaling.csv`, ADR 0094 |
+| B6 | Sensitivity checks, Cliff's delta, Mann-Whitney | `campaign-v3/campaign-v3-sensitivity.csv`, `campaign-v3-robustness.csv` |
+| B7 | Engine arms; native probe | `tier-v3/tier-v3-arms.csv`; `data/probes/atomic-increment/README.md` |
+| B8 | The RQ2 effect at every N | `campaign-v3/campaign-v3-contrasts.csv`, `RQ2` rows |
 
 The title's lanes are an illustration whose block speeds are the three measured ratios above.

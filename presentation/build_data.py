@@ -43,6 +43,8 @@ ENGINE_OF_SEQUENCE = {
     "xadd": ("chrome", "baseline"),
 }
 ATOMIC_K = ("1", "4", "16", "256")
+# The k at which the paper reads the line transfers of the atomic histogram.
+CONTENDED_K = "256"
 NS_PER_MS = 1e6
 
 
@@ -228,7 +230,22 @@ def atomic() -> dict[str, object]:
         for row in rows(TABLES / "perf-v3" / "perf-v3-retries.csv")
         if row["workload"] == "hist-atomic"
     }
-    return {"engine": engine, "probe": probes, "retries": retries}
+    return {"engine": engine, "probe": probes, "retries": retries, "contended": contended_counters()}
+
+
+def contended_counters() -> dict[str, dict[str, float]]:
+    """Per add at k = 256 with 8 threads: requests that met a modified line (read plus RFO HITMs), and cycles of the 8 cores."""
+    counts: dict[str, dict[str, float]] = {environment: {} for environment in ENVIRONMENTS}
+    for row in rows(TABLES / "perf-v3" / "perf-v3-counters.csv"):
+        if row["workload"] == "hist-atomic" and row["k"] == CONTENDED_K and row["threads"] == MAX_THREADS:
+            counts[row["environment"]][row["counter"]] = float(row["mean"])
+    return {
+        environment: {
+            "moves": round(count["read_hitm"] + count["rfo_hitm"], 2),
+            "cycles": round(count["cycles"]),
+        }
+        for environment, count in counts.items()
+    }
 
 
 class JournalRun(NamedTuple):
