@@ -34,25 +34,22 @@
 \begin{abstract}
 Does the same parallel Rust/Rayon code scale the same way natively and as
 WebAssembly (WASM) with threads in Chrome and Firefox, and how much does
-synchronization between threads change the answer? On 8 cores, in a main
-campaign of 5310 runs, we measured an image filter, which needs no
-synchronization, and an image histogram whose counters are either shared
-atomics or private to each task. With tens of milliseconds of one-thread
-work per parallel region, the filter's speedup at 8 threads is within 1.3\% of
-native's in Chrome (0.996 times, 99.5\% CI [0.987, 1.004]) and 1.055 times
-native's in Firefox [1.034, 1.072], consistent with its slower code asking
-less of memory, while WASM takes 1.17 to 1.36 times the native time at any
-thread count. With much less work per region the browsers scale worse,
-in Chrome consistent with entering a region costing more. Relative to
-private counters, atomic counters cost Chrome up to 2.26 times as much as
-natively. On one to four counters most of it is a one-thread code cost:
-V8's optimizing compiler turns an atomic add into a compare-and-swap loop,
-the cost mostly disappears with V8's other compiler, and a native program
-with the same loop reproduces it; eight threads multiply it by about 1.2. In Firefox the planned measure
-says sharing costs less than natively in three of four cases, mostly
-because its private-counter version is slower; an exploratory measure
-added after the data, the time that sharing adds, suggests it is close
-to native's (point estimates within 5.5\%).
+synchronization change the answer? In a main campaign of 5310 runs on 8
+cores we measured an
+image filter, which needs no synchronization, and an image histogram whose
+counters are either shared atomics or private to each task. With tens of
+milliseconds of one-thread work per parallel region, WASM scales within
+2\% of native code or better: at 8 threads Chrome's filter speedup is 0.996
+times native's (99.5\% CI [0.987, 1.004]) and Firefox's 1.055 times. With
+much less work the browsers scale worse, in Chrome consistent with a
+costlier entry into each region. Relative to private counters, atomic
+counters cost Chrome up to 2.26 times as much as natively: on one to four
+counters mostly a one-thread cost, because V8's optimizing compiler turns
+an atomic add into a compare-and-swap loop, which eight threads multiply
+by about 1.2. In Firefox the planned measure says sharing costs less than
+natively, mostly because its private-counter version is slower; an
+exploratory measure added after the data suggests the time sharing adds
+is close to native's.
 \end{abstract}
 
 \keywords{WebAssembly, multithreading, scalability, synchronization, atomics, performance evaluation}
@@ -64,7 +61,9 @@ to native's (point estimates within 5.5\%).
 
 Heavy work such as image processing increasingly runs on the web client.
 WebAssembly~\cite{haas2017} with threads~\cite{watt2019}
-makes it possible to parallelize that work in the browser. A developer
+makes it possible to parallelize that work in the browser; TensorFlow.js,
+for one, ships a WASM backend that runs on several threads with
+SIMD~\cite{tfjswasm}. A developer
 deciding whether to ship a threaded WASM build needs to know whether it
 scales like the same code natively, in which case the browser only costs a
 constant factor, or whether the gap grows with the threads, which would
@@ -88,7 +87,8 @@ in the repository~\cite{repo}.
 
 \section{Background and Related Work}
 
-\emph{WASM threads} are Web Workers that share one memory. Rayon, a Rust
+\emph{WASM threads}~\cite{wasmthreads} are Web Workers that share one
+memory, with atomic instructions and wait/notify on it. Rayon, a Rust
 library whose idle threads steal tasks from busy ones (work
 stealing~\cite{blumofe1999}), runs on them. A
 \emph{parallel region} is one Rayon parallel loop, here one pass over an
@@ -654,8 +654,10 @@ writes for \texttt{perf}, SpiderMonkey's optimizing code from the memory
 pages a sampled process ran; SpiderMonkey's baseline code was not read.
 LLVM and SpiderMonkey emit one locked add. V8's optimizing compiler
 (TurboFan, as V8 labels it) emits a compare-and-swap loop: load the
-counter, add one, and write only if it did not change; V8's baseline
-compiler emits one locked exchange-and-add (\texttt{lock xadd}).
+counter, add one, and write only if it did not change. Its x64 back end
+generates every atomic add, sub, and, or and xor this way, while the baseline
+compiler emits one locked exchange-and-add (\texttt{lock
+xadd})~\cite{v8src}.
 
 \paragraph{RQ2, two interventions.} First, a campaign of 2100 runs forced
 one compiler per browser: with V8's baseline compiler, Chrome's one-thread
@@ -806,11 +808,13 @@ Idle C-states were left enabled, so the cold wake may include leaving
 them. One P-core is degraded: on the machine as found, a test suite pinned to it
 crashed in 17 of 18 runs; on the prepared machine it passed 30 of 30, and
 by a rule fixed before that check it stays in the mask; the 9 native
-one-thread filter runs mostly on it sit at 1.0003 times the cell's median. A \emph{gate}
+one-thread filter runs mostly on it sit at 1.0003 times the cell's median,
+so it moves RQ1's one-thread reference by about 0.03\%. A \emph{gate}
 campaign with criteria fixed in advance, run twice, failed one both times:
 Firefox's local histogram at $k=1$, $N=8$ has slow early iterations
-(1.052 and 1.077 against a 5\% limit), which move its run value by about
-0.1\%; the campaigns went ahead, as decided before them.
+(1.052 and 1.077 against a 5\% limit), which move its run value, the
+control of an RQ2 contrast, by about 0.1\%, far below that contrast's
+99.5\% interval (0.957 to 1.067); the campaigns went ahead, as decided before them.
 
 \emph{Construct.} Synchronization here is an atomic add on padded
 counters; mutexes and wait/notify were not measured. The planned RQ2

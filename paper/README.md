@@ -87,6 +87,10 @@ flowchart LR
 | Overhead T_N - T_1/N 202 and 424 µs (Karp-Flatt) | `campaign-v3-scaling.csv` (`native,filter,...,{1,2,8}`) |
 | Retries against the step (1.24 against 1.20) | `perf-v3-retries.csv` (0.242 extra locked loads per add), `campaign-v3-rq2-threads.csv` (`chrome,1,8`, 1.196) |
 | Counters padded and aligned to 128 bytes | `bench/src/workloads/histogram/padded_counter.rs` (`repr(align(128))`) |
+| Motivation: TensorFlow.js ships a threaded SIMD WASM backend | `bib/referencias.bib` (`tfjswasm`: the TensorFlow Blog post of 2020-09-02 by Yuan and Dukhan, opened 2026-11-29) |
+| The WASM threads model: shared memory, atomics, wait/notify | `bib/referencias.bib` (`wasmthreads`: the proposal overview in WebAssembly/threads, opened 2026-11-29) |
+| V8 emits every atomic add, sub, and, or and xor as a compare-and-swap loop (TurboFan, x64) and `lock xadd` for add (Liftoff) | `bib/referencias.bib` (`v8src`): V8 revision 712e1808 (15.5.35.25), the `v8_revision` of Chromium's `DEPS` at tag 155.0.8059.84; `ASSEMBLE_ATOMIC_BINOP` and `ATOMIC_BINOP_CASE` in `code-generator-x64.cc`, `VisitAtomicBinop` in `instruction-selector-x64.cc`, `LiftoffAssembler::AtomicAdd` in `liftoff-assembler-x64-inl.h` |
+| What the degraded core and the gate imply (about 0.03 % and about 0.1 % against the interval 0.957 to 1.067) | ADR 0085, `campaign-v3-core-split.csv`, ADR 0087, `campaign-v3-contrasts.csv` (`RQ2,firefox,hist-atomic,few,1,8`, `primary_low`, `primary_high`) |
 | Pilot decisions (Table 1) | ADR 0041 (image size, clock factor), 0043 (W), 0044 (thread counts), 0045 (mask), 0046 (headless), 0047 (runs), 0048 (start delay) |
 | Method of the counters of the loop alone | ADR 0090, ADR 0091, `data/tables/perf-loop-v3/perf-loop-v3-counters.csv` |
 | Method of the native probe | `data/probes/atomic-increment/README.md` |
