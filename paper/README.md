@@ -52,11 +52,20 @@ flowchart LR
 | In the paper | Source |
 |---|---|
 | Run counts, exclusions, order trend | `data/tables/campaign-v3/campaign-v3-quality.md` |
-| Speedup, efficiency (Figure 2) | `campaign-v3-scaling.csv`, `figures/campaign-efficiency-paper.pdf` |
-| Speedup of the atomic histogram (Figure 3), its times at N = 1 and 8 | `campaign-v3-scaling.csv`, `figures/campaign-speedup-paper.pdf` |
+| Speedup, efficiency (Figure 3) | `campaign-v3-scaling.csv`, `figures/campaign-efficiency-paper.pdf` |
+| Speedup of the atomic histogram (Figure 4), its times at N = 1 and 8 | `campaign-v3-scaling.csv`, `figures/campaign-speedup-paper.pdf` |
 | Host, kernel, compiler, browser versions, order seed (Methodology) | every run's JSON in `data/raw/campaign-v3/` (`kernel`, `build.rustc`, `browserVersion`, `orderSeed`), `data/checks/core-check/host-prepared.json` (OS release), `bench/rust-toolchain.toml`, `bench/Cargo.lock`, `bench/Cargo.toml` (profile) |
 | Foreign CPU threshold | ADR 0051 |
-| The run (Figure 1) | ADR 0048 (start delay), `paper/extended/sections/08-harness.tex` |
+| One source, three environments (Figure 1) | `bench/Cargo.toml` (profile), `bench/Cargo.lock` (Rayon, wasm-bindgen, wasm-bindgen-rayon), `bench/rust-toolchain.toml`, `bench/.cargo/config.toml` (WASM target features, `-Z build-std`), `bench/www/worker.js`, `bench/www/README.md`, ADR 0018 |
+| The campaign and one run (Figure 2) | ADR 0048 (start delay), ADR 0019 (server, COOP/COEP), ADR 0034 (orchestrator), ADR 0037 (analysis), `paper/extended/sections/08-harness.tex` |
+| Threads and timing (Methodology): workers on one shared memory, caller outside the pool, clock read inside the module | `bench/www/worker.js`, `bench/src/pool.rs`, `bench/src/measurement/measure.rs` (`timed_iteration`), `bench/src/wasm/performance_clock.rs`, `bench/README.md`, ADR 0018, ADR 0019 |
+| Governor `performance` | every run's JSON in `data/raw/campaign-v3/` (`governor`), `data/checks/core-check/host-prepared.json` |
+| 64 KB chunks grouped by Rayon's adaptive split (Workloads) | `bench/src/workloads/histogram/mod.rs` (`CHUNK_BYTES`), `bench/src/workloads/grain.rs` (`Grain::Adaptive`), `bench/src/workloads/gaussian.rs` (one row per chunk) |
+| The two asymmetries removed by the second build | ADR 0069 |
+| The time sharing adds is post hoc, added after the planned measure gave values below 1 | ADR 0078 |
+| N = 8 as the level of the primary contrasts | ADR 0037 (D8: the campaign's maximum N) |
+| Bytes moved per second by the filter at N = 8 (41 and 50 GB/s) | `data/tables/simd-v3/simd-v3-variants.csv` (`center_ns`, rows `baseline,native,8` and `avx2,native,8`), with 2 x 8192^2 bytes per pass (input read, output written; write-allocate not counted) |
+| Kyriakou and Tselikas: "93.5 % of the performance of the equivalent Node.js implementation" | the abstract of the article (DOI 10.3390/electronics11193217) |
 | Pilot decisions (Table 1) | ADR 0041 (image size, clock factor), 0043 (W), 0044 (thread counts), 0045 (mask), 0046 (headless), 0047 (runs), 0048 (start delay) |
 | Method of the counters of the loop alone and its check (2.77 against 2.75) | ADR 0090, ADR 0091, `data/tables/perf-loop-v3/perf-loop-v3-counters.csv` |
 | Method of the native probe | `data/probes/atomic-increment/README.md` |
@@ -66,12 +75,12 @@ flowchart LR
 | Firefox's slow last iteration (21 of 30 runs) | counted from `data/raw/campaign-v3/*-filter-noise-n8-*.csv` (measured iteration 9 over the run's median above 1.05), as in the extended report |
 | The dip at N = 6 and 7 | `campaign-v3-scaling.csv`, `data/tables/grain-threads-v3/grain-threads-v3-grains.csv`, ADR 0091 |
 | Retries, HITMs and cycles per add at k = 256; engine arms at k = 256 | `data/tables/perf-v3/perf-v3-retries.csv`, `perf-v3-counters.csv`, `data/tables/tier-v3/tier-v3-arms.csv` |
-| Small regions (Figure 5), single-call control | `figures/cutoff-speedup-paper.pdf`, `cutoff-table.csv`, `cutoff-estimates.csv`, `cutoff-control-2048-v3-scaling.csv`, `cutoff-2048-v3-scaling.csv` |
+| Small regions (Figure 6, including Chrome's N = 8 dip at side 4096), single-call control | `figures/cutoff-speedup-paper.pdf`, `cutoff-table.csv`, `cutoff-estimates.csv`, `cutoff-control-2048-v3-scaling.csv`, `cutoff-2048-v3-scaling.csv` |
 | Lessons for browser benchmarking | ADR 0041 (clocks), 0045 (Chrome outside the mask), 0048 (start-up work), 0071 (Firefox self-update) |
 | The degraded core and its share of the native runs | ADR 0085, `campaign-v3-core-split.csv` |
 | The gate | ADR 0087 |
 | Primary contrasts and their 99.5 % intervals (Table 2, RQ1) | `campaign-v3-contrasts.csv`, `campaign-v3-sensitivity.csv` (columns `primary_*`) |
-| Time over native (ABS rows), speedup ratio by thread count (RQ1 rows), the RQ2 effect at every N, N = 1 included (RQ2 rows, Table 2 and Figure 4) | `campaign-v3-contrasts.csv`, `figures/campaign-rq2-effect.pdf` |
+| Time over native (ABS rows), speedup ratio by thread count (RQ1 rows), the RQ2 effect at every N, N = 1 included (RQ2 rows, Table 2 and Figure 5) | `campaign-v3-contrasts.csv`, `figures/campaign-rq2-effect.pdf` |
 | The previous build's two filter contrasts, quoted in the threats | ADR 0079, ADR 0095 |
 | The analysis plan's date and the later addition of the rank test | ADR 0037 |
 | What the threads add to the RQ2 effect (Table 2, last column) | `campaign-v3-rq2-threads.csv` |
