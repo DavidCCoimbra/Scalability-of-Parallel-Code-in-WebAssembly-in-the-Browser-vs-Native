@@ -39,14 +39,14 @@ cores we measured an
 image filter, which needs no synchronization, and an image histogram whose
 counters are either shared atomics or private to each task. With tens of
 milliseconds of one-thread work per parallel region, WASM scales within
-2\% of native code or better: at 8 threads Chrome's filter speedup is 0.996
+about 2\% of native code or better: at 8 threads Chrome's filter speedup is 0.996
 times native's (99.5\% CI [0.987, 1.004]) and Firefox's 1.055 times. With
 much less work the browsers scale worse, in Chrome consistent with a
 costlier entry into each region. Relative to private counters, atomic
 counters cost Chrome up to 2.26 times as much as natively: on one to four
 counters mostly a one-thread cost, because V8's optimizing compiler turns
 an atomic add into a compare-and-swap loop, which eight threads multiply
-by about 1.2. In Firefox the planned measure says sharing costs less than
+by about 1.2 (exploratory). In Firefox the planned measure says sharing costs less than
 natively, mostly because its private-counter version is slower; an
 exploratory measure added after the data suggests the time sharing adds
 is close to native's.
@@ -638,7 +638,8 @@ competing for memory. A pass reads and writes $2 \times 8192^2$ bytes
 (128~MiB): at least 41~GB/s natively at $N=8$ (cold wake included,
 write-allocate not counted), 61\% of the memory's peak,
 and 50~GB/s (74\%) with the 256-bit build below. The rise applied to $T_1/8$, plus the median cold
-wake, roughly accounts for the measured loss (Table~\ref{tab:budget}): an
+wake, roughly accounts for the measured loss (Table~\ref{tab:budget};
+Chrome's sum is 10\% above it): an
 approximate budget, not a decomposition, since
 the two parts come from separate measurements and the wake is taken on an
 empty region. The browsers' cycles rise less than native's (Chrome's
@@ -756,7 +757,7 @@ the P-cores, as did all of Firefox. The browsers now get no session bus,
 and a run with any process outside its scope is rejected.
 
 \emph{The pinned Firefox updated itself} despite its profile setting;
-strict validation rejected the 2640 affected runs. Only an enterprise
+strict validation rejected the 2640 affected runs of an earlier build. Only an enterprise
 policy stops the updater.
 
 \emph{Firefox was still starting up} with a fresh profile: short
@@ -770,8 +771,8 @@ Firefox's warm entry at about one tick.
 \section{Discussion}
 
 \emph{RQ1.} With tens of milliseconds of one-thread work per parallel
-region, speedup and efficiency evolve with $N$ in WASM within 2\% of native
-(95\% intervals) or better. With a few milliseconds or less they do not,
+region, speedup and efficiency evolve with $N$ in WASM within about 2\% of
+native or better (lowest 95\% limit 0.979). With a few milliseconds or less they do not,
 in Chrome consistent with entering a region costing more (25~µs warm
 against 5; Firefox's is unresolved at one tick).
 Amdahl's law~\cite{amdahl1967} would read the
@@ -788,7 +789,8 @@ cores compete for memory.
 
 \emph{RQ2.} By the plan's measure, sharing costs Firefox slightly less
 than native, mostly because its control is slower; the time sharing adds,
-a measure we added after seeing this, is close to the native one.
+a measure we added after seeing this, is close to the native one;
+threads add at most 1.06 ($k=16$).
 In Chrome the
 effect has two parts. One has no threads
 in it, and on few counters it is the larger: the instruction sequence V8
@@ -839,12 +841,12 @@ exploratory.
 \section{Conclusion}
 
 With tens of milliseconds of one-thread work per parallel region, the same
-Rust/Rayon code scales in the browser within 2\% of native or better, and
+Rust/Rayon code scales in the browser within about 2\% of native or better, and
 WASM costs a factor in time that does not grow with the threads; with much
 less work the browsers scale worse. Relative to private counters, atomic
 counters cost Chrome up to 2.26 times as much as natively: on one to four
 counters mostly a one-thread cost of the code V8 emits for an atomic add,
-which eight threads multiply by about 1.2. In Firefox the planned measure
+which eight threads multiply by about 1.2 (exploratory). In Firefox the planned measure
 says sharing costs less, mostly through a slower control; an exploratory
 measure added after the data puts the time sharing adds close to native's.
 
