@@ -1,0 +1,183 @@
+\section{RQ2: The Effect of Synchronization}
+\label{sec:rq2}
+
+\subsection{Shared atomics do not scale anywhere}
+
+At $k \leq 16$ the atomic histogram is slower with eight threads than with
+one in every environment: its speedup at $N=8$ is between 0.36 and 0.70
+(Table~\ref{tab:speedup}). Natively it takes 380~ms on one thread at every
+$k$ and 856, 864, 544 and 415~ms on eight at $k=1$, 4, 16 and 256
+(Table~\ref{tab:times}); the local control takes 3.4 to 19.5~ms on eight.
+At $N=8$ the shared counters cost 44 to 160 times the control natively.
+At $k=256$ the native atomic histogram does not speed up at all (380~ms
+with one thread, 415 with eight): the threads rarely update the same
+counter at once, but almost every update moves a line between cores.
+This is the textbook cost of true sharing, and it is the same story in the
+three environments. RQ2 asks something narrower: whether that cost,
+relative to the control, differs between a browser and native code.
+
+\subsection{The primary result}
+
+\begin{table}[tbp]
+\caption{Primary RQ2 contrasts at $N=8$: $\exp(\Delta r)$, the atomic/local
+time ratio in the browser over the same ratio natively, with Bonferroni
+99.5\% intervals. Bold: rejected by Holm ($\alpha=0.05$, 10 contrasts).
+From Table~\ref{tab:primary}.}
+\label{tab:rq2}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+$k$ & Chrome [99.5\% CI] & Firefox [99.5\% CI] \\
+\midrule
+1 & \textbf{2.26} [2.11, 2.41] & 1.01 [0.96, 1.07] \\
+4 & \textbf{1.77} [1.75, 1.79] & \textbf{0.97} [0.96, 0.98] \\
+16 & \textbf{1.42} [1.40, 1.45] & \textbf{0.83} [0.82, 0.84] \\
+256 & \textbf{0.42} [0.41, 0.43] & \textbf{0.80} [0.78, 0.81] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:rq2} is the answer in the plan's metric: how many times as
+much sharing costs in the browser as natively, with the input's effect
+divided out by the control. Seven of the eight contrasts are rejected; the
+smallest rejected effect, Firefox at $k=4$, is 3\%. The two browsers need
+different readings, so they are taken one at a time, Firefox first, and
+for each the planned measure comes first.
+
+\subsection{Firefox: the planned measure and a slower control}
+\label{sec:decomposition}
+
+\emph{The primary result.} Three of Firefox's four contrasts are rejected,
+all below 1 (0.97, 0.83 and 0.80 at $k=4$, 16 and 256); at $k=1$ there is
+no detectable difference (1.01, an interval of $\pm6$\%). By the plan's
+measure, sharing costs Firefox less than native.
+
+\emph{The slower control.} The effect is already there with one thread,
+where nothing contends (0.98, 0.79 and 0.79 at $k=4$, 16 and 256,
+Table~\ref{tab:rq2-threads}), and it comes from the denominator. The ratio
+is a ratio of ratios,
+\[
+\exp(\Delta r) = \frac{A_b/A_n}{L_b/L_n},
+\]
+with $A$ the time of the atomic histogram, $L$ of the local one, $b$ a
+browser and $n$ native. At $N=8$ the local kernel takes 0.6 to 2.3\% of
+the atomic time natively, yet its own environment gap $L_b/L_n$ divides
+the result with full weight. Firefox's local histogram is 1.27 times slower than native's at
+$k \ge 16$ with one thread (1.21 and 1.19 at $N=8$), while its atomic times
+are within 5.2\% of native's at every $k$: 1.03, 0.98, 1.01 and 0.95 times
+at $k=1$, 4, 16 and 256 with eight threads (Table~\ref{tab:decomposition}).
+Its effect below 1 at $k \ge 16$ comes mostly from the slower control.
+
+\emph{The time sharing adds.} This second measure was added after the
+planned one had given values below 1, so it is exploratory and does not
+replace the plan's. Measured directly, as the atomic time minus the local
+time in the browser over the same difference natively, sharing adds 1.026 [0.987, 1.067], 0.984 [0.975, 0.993],
+1.006 [1.001, 1.011] and 0.946 [0.945, 0.947] times the native time at
+$k=1$, 4, 16 and 256: point estimates within 5.5\% of native at every $k$,
+intervals that reach 7\%. ``Sharing is relatively cheaper in Firefox'' is
+true of the planned ratio and misleading as a statement about
+synchronization: by the exploratory measure, the time sharing adds in
+Firefox is close to native's. Section~\ref{sec:threats} takes up what this
+means for the planned measure as a construct.
+
+\input{tables/decomposition}
+
+\subsection{Chrome: the effect in two parts}
+\label{sec:rq2-parts}
+
+At $N=8$ sharing costs Chrome 2.26, 1.77 and 1.42 times as much as natively
+at $k=1$, 4 and 16, and 0.42 times as much at $k=256$; Chrome's atomic
+histogram even scales there (speedup 1.96, against native's 0.92 and
+Firefox's 0.97). The effect at $N=8$ is the effect with one thread times
+what the eight threads add (Table~\ref{tab:rq2-threads}).
+
+\input{tables/rq2-threads}
+
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{With one thread}, where nothing contends, the effect is already
+1.89 at $k=1$ and 1.45 at $k=4$ (intervals within $\pm0.5$\%). There most
+of the penalty is the code a single thread runs, not the threads. At $k=1$
+the atomic/local time ratio on one thread is 4.6 in Chrome against 2.5
+natively and 2.4 in Firefox. Section~\ref{sec:why-rq2} finds the cause in
+the machine code. At $k=16$ the one-thread effect is only 1.03, and at
+$k=256$ it is 0.88, below 1 for the same reason as in Firefox: a slower
+control (Chrome's local histogram takes 1.23 times the native time with
+one thread, its atomic one 1.09 times), not cheaper sharing.
+\item \emph{What eight threads add} multiplies the effect by 1.20 [1.14,
+1.25] at $k=1$, 1.22 [1.21, 1.23] at $k=4$ and 1.38 [1.36, 1.40] at $k=16$,
+and by 0.47 [0.46, 0.48] at $k=256$: contention widens Chrome's gap by 1.2
+to 1.4 times on 16 counters or fewer and reverses it on 256.
+\end{itemize}
+So on one to four counters most of Chrome's effect is a one-thread code
+cost (1.89 and 1.45) that eight threads multiply by about 1.2; at $k=16$
+most of it is the threads (1.03 with one thread, 1.38 added).
+For Firefox the same split gives one-thread effects of 1.00 to 0.79 and
+quotients of 0.99 to 1.06, the threads adding almost nothing to an effect
+that comes from the control. This decomposition is post hoc; the primary
+contrasts are the levels at $N=8$.
+
+In absolute terms (Table~\ref{tab:decomposition}): Chrome's atomic
+histogram takes 2.21, 1.91 and 1.78 times the native time at $k=1$, 4 and
+16, and 0.51 times at $k=256$, while its local kernel is within 0.98 to
+1.25 of native. Sharing adds about 2.2, 1.9 and 1.8 times the native time
+at $k \le 16$ and 0.50 times at $k=256$. The two readings tell the same
+story for Chrome.
+
+\subsection{Every \texorpdfstring{$N$}{N}: a shape that is not monotone}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.6\linewidth]{../figures/campaign-rq2-effect.pdf}
+\caption{RQ2 effect $\exp(\Delta r)$ against $N$, one line per $k$ (log
+scale; 95\% bands, mostly narrower than the lines; at the grey line 1,
+sharing costs the same as natively).}
+\Description{The RQ2 effect against thread count, one panel per browser and one line per k.}
+\label{fig:rq2-effect}
+\end{figure}
+
+What threads add is not monotone in $N$ (Figure~\ref{fig:rq2-effect},
+Table~\ref{tab:rq2-all}; exploratory; Figure~\ref{fig:rq2-ends} shows the
+ratio $T_{\mathrm{atomic}}/T_{\mathrm{local}}$ itself):
+\begin{itemize}[leftmargin=1.5em]
+\item \emph{Chrome, $k=1$}: the whole step happens at $N=2$ (1.89 with one
+thread, 2.31 with two) and the effect stays between 2.18 and 2.32 up to
+eight.
+\item \emph{Chrome, $k=4$ and 16}: the effect first dips at $N=2$ (1.26 and
+0.95, below the one-thread 1.45 and 1.03) and then rises steadily to $N=8$.
+\item \emph{$k=256$, both browsers}: the effect dips at $N=4$ (Chrome 0.34,
+Firefox 0.45) and recovers towards $N=8$. The dip comes from native code,
+not from the browsers: the native atomic histogram at $k=256$ takes 380~ms
+with one thread, 401 with two, 640 with four and then falls again to 415
+with eight (Table~\ref{tab:times}). Why native code peaks at four threads
+is not explained.
+\end{itemize}
+The level at $N=8$ is therefore one point on a curve that moves, and the
+plan's choice of the largest $N$ for the primary contrasts is a choice, not
+a summary of the curve.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.8\linewidth]{../figures/campaign-rq2-ends.pdf}
+\caption{$T_{\mathrm{atomic}}/T_{\mathrm{local}}$ itself against $N$ at the
+two ends of the sweep, per environment (log scale, 95\% CI).}
+\Description{Atomic over local time ratio against thread count at k = 1 and k = 256, per environment.}
+\label{fig:rq2-ends}
+\end{figure}
+
+\input{tables/rq2-all}
+
+\subsection{Robustness and sensitivity}
+
+\input{tables/robustness}
+\input{tables/sensitivity}
+
+Mann-Whitney agrees with the bootstrap decision on all ten primary
+contrasts (Table~\ref{tab:robustness}). The eight rejected ones have
+$|\delta| \geq 0.74$, six of them $|\delta| = 1$: every browser run is on
+one side of every native run. The two not rejected have $p = 0.11$ (Chrome,
+RQ1) and $p = 0.71$ (Firefox, $k=1$). The decision is the same in at least
+99.9\% of 1000 random re-pairings of the runs. All ten decisions also hold
+under the plan's three sensitivity checks (Table~\ref{tab:sensitivity}):
+the per-run mean, the median across runs (which widens Chrome's interval at
+$k=1$ to [1.99, 2.51], the cell whose runs fall on levels) and no exclusion
+threshold (identical, since no run was excluded).

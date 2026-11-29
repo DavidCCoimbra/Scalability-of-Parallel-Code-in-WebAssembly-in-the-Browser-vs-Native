@@ -14,10 +14,11 @@ results: ## Every table and figure of the main campaign (MEASURED=v3 by default)
 	$(MAKE) sensitivity
 	python3 -m analysis.robustness data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-robustness.csv
 	python3 -m analysis.rq2_decomposition data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-rq2-decomposition.csv
+	python3 -m analysis.rq2_threads data/raw/campaign-$(MEASURED) --max-threads 8 --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-rq2-threads.csv
 	python3 -m analysis.calibration data/raw/campaign-$(MEASURED) --strict --foreign-cpu-threshold 0.25 --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-fork-join.csv
 	python3 -m analysis.throughput data/raw/campaign-$(MEASURED) --strict --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-throughput.csv
 	python3 -m analysis.karp_flatt data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-scaling.csv --output data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-karp-flatt.csv
-	uv run --no-project --with matplotlib python -m analysis.figures data/raw/campaign-$(MEASURED) --strict --output paper/figures --prefix campaign
+	uv run --no-project --with matplotlib python -m analysis.figures data/raw/campaign-$(MEASURED) --strict --output paper/figures --prefix campaign --paper
 	uv run --no-project --with matplotlib python -m analysis.distributions data/raw/campaign-$(MEASURED) --strict --figure paper/figures/campaign-distributions.pdf --table data/tables/campaign-$(MEASURED)/campaign-$(MEASURED)-distributions.csv
 
 # The sensitivity checks of the analysis plan (ADR 0037): per-run mean, median centre, and
@@ -76,7 +77,7 @@ cutoff-results: ## Cutoff campaigns: data check and v0 per size, then the cutoff
 	done
 	uv run --no-project --with matplotlib python -m analysis.cutoff --strict $(foreach side,$(CUTOFF_SIDES),data/raw/cutoff-$(side)-$(MEASURED)) \
 		--table data/tables/cutoff-$(MEASURED)/cutoff-table.csv --estimates data/tables/cutoff-$(MEASURED)/cutoff-estimates.csv --model data/tables/cutoff-$(MEASURED)/cutoff-model.csv \
-		--figure paper/figures/cutoff-speedup.pdf
+		--figure paper/figures/cutoff-speedup.pdf --paper-figure paper/figures/cutoff-speedup-paper.pdf
 
 grain-results: ## Grain sweep campaigns: data check per size, then the U-curve points, best grains and figure
 	mkdir -p data/tables/grain-$(MEASURED)
