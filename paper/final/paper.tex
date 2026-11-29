@@ -42,7 +42,7 @@ milliseconds of one-thread work per parallel region, WASM scales within
 about 2\% of native code or better: at 8 threads Chrome's filter speedup is 0.996
 times native's (99.5\% CI [0.987, 1.004]) and Firefox's 1.055 times. With
 much less work the browsers scale worse, in Chrome consistent with a
-costlier entry into each region. Relative to private counters, atomic
+costlier entry into each region (exploratory). Relative to private counters, atomic
 counters cost Chrome up to 2.26 times as much as natively: on one to four
 counters mostly a one-thread cost, because V8's optimizing compiler turns
 an atomic add into a compare-and-swap loop, which eight threads multiply
@@ -771,7 +771,7 @@ Firefox's warm entry at about one tick.
 
 \emph{RQ1.} With tens of milliseconds of one-thread work per parallel
 region, speedup and efficiency evolve with $N$ in WASM within about 2\% of
-native or better (lowest 95\% limit 0.979). With a few milliseconds or less they do not,
+native or better (descriptive; lowest 95\% limit 0.979). With a few milliseconds or less they do not,
 in Chrome consistent with entering a region costing more (25~µs warm
 against 5; Firefox's is unresolved at one tick).
 Amdahl's law~\cite{amdahl1967} would read the
@@ -841,11 +841,10 @@ exploratory.
 
 With tens of milliseconds of one-thread work per parallel region, the same
 Rust/Rayon code scales in the browser within about 2\% of native or better
-(Firefox's edge comes from its slower code), and
-WASM costs a factor in time that does not grow with the threads; with much
-less work the browsers scale worse. Relative to private counters, atomic
-counters cost Chrome up to 2.26 times as much as natively: on one to four
-counters mostly a one-thread cost of the code V8 emits for an atomic add,
+(Firefox's edge is consistent with its slower code), at a time cost that
+does not grow with the threads; with much less work the browsers scale
+worse. Atomic counters cost Chrome up to 2.26 times as much as natively,
+on one to four counters mostly the one-thread cost of the code V8 emits,
 which eight threads multiply by about 1.2 (exploratory). In Firefox the planned measure
 says sharing costs less, mostly through a slower control; an exploratory
 measure puts the time sharing adds close to native's.
