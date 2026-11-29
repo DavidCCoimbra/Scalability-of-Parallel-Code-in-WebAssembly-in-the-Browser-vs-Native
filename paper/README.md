@@ -66,6 +66,15 @@ flowchart LR
 | N = 8 as the level of the primary contrasts | ADR 0037 (D8: the campaign's maximum N) |
 | Bytes moved per second by the filter at N = 8 (41 and 50 GB/s) | `data/tables/simd-v3/simd-v3-variants.csv` (`center_ns`, rows `baseline,native,8` and `avx2,native,8`), with 2 x 8192^2 bytes per pass (input read, output written; write-allocate not counted) |
 | Kyriakou and Tselikas: "93.5 % of the performance of the equivalent Node.js implementation" | the abstract of the article (DOI 10.3390/electronics11193217) |
+| Related work: work stealing, synchronization across platforms, timer coarsening | `bib/referencias.bib` (`blumofe1999`, `david2013`, `schwarz2017`; DOIs checked against Crossref) |
+| The cold wake inside the timed region as a design choice; the warm entry | `bench/src/measurement/measure.rs`, `campaign-v3-fork-join.csv` (`par-iter`, `cold` and `warm`) |
+| How a sleeping worker waits (futex natively, `memory.atomic.wait32` in WASM) | `bench/Cargo.lock` (rayon-core 1.13.0 with `wasm_sync`), the sources of `rayon-core` (`sync` is `wasm_sync` under `web_spin_lock`), `wasm_sync` 0.1.2 (`std::sync::Condvar` in workers) and the pinned toolchain's `std/src/sys/sync/futex/wasm.rs` |
+| Idle C-states enabled, not controlled | `data/checks/core-check/host-prepared.json` (`hostState.cpuIdle`: POLL, C1 to C3 ACPI, none disabled), ADR 0083, ADR 0080 |
+| Weak scaling against strong scaling at N = 8 (T8 3.26 and 3.25 ms), the one-thread weak input | `data/tables/weak-v3/weak-v3-scaling.csv` (`native,filter,...,8`), `campaign-v3-scaling.csv` (`native,filter,...,8`), ADR 0092 |
+| How the engines' machine code was read; SpiderMonkey's baseline code not read; "TurboFan" from V8's dump names | `data/probes/engine-code/README.md`, `scripts/capture_chrome.py`, `scripts/capture_firefox.py` |
+| Firefox's baseline compiler in Table 5 (411, 897, 384 and 327 ms) | `data/tables/tier-v3/tier-v3-arms.csv` (`firefox,hist-atomic,few,{1,256},{1,8},baseline`) |
+| Why runs are paired by repetition index | `analysis/inference/robustness.py` (`paired_log_ratios`, `repairing_shares`) |
+| The gate's slow early iterations, quoted next to W | ADR 0087 |
 | Pilot decisions (Table 1) | ADR 0041 (image size, clock factor), 0043 (W), 0044 (thread counts), 0045 (mask), 0046 (headless), 0047 (runs), 0048 (start delay) |
 | Method of the counters of the loop alone and its check (2.77 against 2.75) | ADR 0090, ADR 0091, `data/tables/perf-loop-v3/perf-loop-v3-counters.csv` |
 | Method of the native probe | `data/probes/atomic-increment/README.md` |
